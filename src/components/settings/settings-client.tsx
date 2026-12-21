@@ -20,6 +20,11 @@ export function SettingsClient({
   initialWeekStart,
   initialUsualCycleLength,
   initialUsualPeriodDuration,
+  initialPeriodReminder = false,
+  initialCheckinReminder = false,
+  initialPartnerReminder = false,
+  initialQuietStart = "22:00",
+  initialQuietEnd = "08:00",
 }: {
   authenticated: boolean;
   initialNickname: string;
@@ -28,6 +33,11 @@ export function SettingsClient({
   initialWeekStart: 0 | 1;
   initialUsualCycleLength: number | null;
   initialUsualPeriodDuration: number | null;
+  initialPeriodReminder?: boolean;
+  initialCheckinReminder?: boolean;
+  initialPartnerReminder?: boolean;
+  initialQuietStart?: string;
+  initialQuietEnd?: string;
 }) {
   const router = useRouter();
   const [nickname, setNickname] = useState(initialNickname);
@@ -42,11 +52,11 @@ export function SettingsClient({
   );
   const [clearConfirm, setClearConfirm] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
-  const [periodReminder, setPeriodReminder] = useState(false);
-  const [checkinReminder, setCheckinReminder] = useState(false);
-  const [partnerReminder, setPartnerReminder] = useState(false);
-  const [quietStart, setQuietStart] = useState("22:00");
-  const [quietEnd, setQuietEnd] = useState("08:00");
+  const [periodReminder, setPeriodReminder] = useState(initialPeriodReminder);
+  const [checkinReminder, setCheckinReminder] = useState(initialCheckinReminder);
+  const [partnerReminder, setPartnerReminder] = useState(initialPartnerReminder);
+  const [quietStart, setQuietStart] = useState(initialQuietStart);
+  const [quietEnd, setQuietEnd] = useState(initialQuietEnd);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: "info" | "success" | "warning";

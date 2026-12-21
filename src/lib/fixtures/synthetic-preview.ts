@@ -30,7 +30,7 @@ export const SYNTHETIC_PERSONAL_PREVIEW = {
   cycleState: "learning" as const,
   cycleDay: null,
   statusLabel: "Learning your rhythm",
-  estimateSummary: "Add confirmed period starts in Phase 1 to see transparent estimates.",
+  estimateSummary: "Add confirmed period starts to see transparent cycle estimates.",
   rangeLabel: "No estimate yet",
   quote: SYNTHETIC_QUOTES[0],
   quickMoods: ["Calm", "Happy", "Tired", "Low", "Energetic"] as const,

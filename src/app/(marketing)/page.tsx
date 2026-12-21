@@ -89,7 +89,7 @@ export default function LandingPage() {
               className="mb-5 border-soft-embrace/45 bg-surface/10 text-surface"
             >
               <Lock className="h-3.5 w-3.5 text-soft-embrace" aria-hidden="true" />
-              Privacy-first · Phase 0 Preview
+              Privacy-first · Luvia V1.1
             </Badge>
 
             <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight max-w-2xl">
@@ -128,8 +128,8 @@ export default function LandingPage() {
             </div>
 
             <p className="mt-4 text-xs text-soft-embrace/85">
-              Phase 0 foundation uses synthetic preview fixtures only. Solo tracking always works
-              without a partner connection.
+              Solo tracking always works without a partner connection. Use synthetic data while
+              testing this prototype.
             </p>
           </div>
         </section>

@@ -379,8 +379,8 @@ export function TodayDashboardClient({
         <Card>
           <CardTitle className="mb-1">Daily check-in</CardTitle>
           <CardDescription className="mb-3">
-            Detailed mood, symptom, and wellness logging arrives in Phase 2. Nothing is shared
-            automatically.
+            Record today&apos;s mood, symptoms, flow, sleep, hydration, and private notes. Nothing
+            is shared automatically.
           </CardDescription>
           <Link href="/log" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             Open log

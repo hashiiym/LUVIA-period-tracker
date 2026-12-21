@@ -7,7 +7,7 @@ export default function PartnerCarePage() {
     <div className="space-y-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
-          Partner care · Phase 5 scaffold
+          Partner care · Luvia Together
         </p>
         <h1 className="font-serif text-3xl text-ink mt-1">Thoughtful support</h1>
         <p className="text-sm text-ink-muted mt-1">
