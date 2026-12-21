@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
+  Droplet,
+  Flower2,
+  MoonStar,
+  Sparkles,
   Plus,
   RotateCcw,
   Trash2,
@@ -133,7 +137,7 @@ export function CalendarClient({
   const selectedEpisode =
     periods.find(
       (p) =>
-        daysBetweenLocalDates(p.start_date, selectedDate) >= 0 &&
+        selectedDate <= today && daysBetweenLocalDates(p.start_date, selectedDate) >= 0 &&
         (p.end_date === null || daysBetweenLocalDates(selectedDate, p.end_date) >= 0),
     ) ?? null;
 
@@ -295,7 +299,7 @@ export function CalendarClient({
       ) : null}
 
       {/* Month grid */}
-      <Card className="p-3 sm:p-5">
+      <Card className="p-2.5 sm:p-5">
         <div className="flex items-center justify-between gap-2 mb-4">
           <Button
             variant="ghost"
@@ -355,12 +359,13 @@ export function CalendarClient({
                   setSelectedDate(iso);
                   if (daysBetweenLocalDates(iso, today) >= 0) {
                     setFormStart(iso);
+                    setFormEnd("");
                   }
                 }}
                 aria-label={`${formatDisplayDate(iso)}: ${CATEGORY_LABEL[cat]}${isToday ? ", today" : ""}`}
                 aria-pressed={isSelected}
                 className={cn(
-                  "relative flex flex-col items-center justify-center min-h-10 sm:min-h-11 rounded-xl border text-xs sm:text-sm tabular-nums transition-colors cursor-pointer",
+                  "relative flex flex-col items-center justify-center min-h-11 rounded-lg border text-sm tabular-nums transition-colors cursor-pointer",
                   CATEGORY_CELL_CLASS[cat],
                   isToday ? "ring-2 ring-ink ring-offset-1" : "",
                   isSelected && !isToday ? "ring-2 ring-deep-love ring-offset-1" : "",
@@ -375,9 +380,10 @@ export function CalendarClient({
                       cat === "recorded_menstruation" ? "text-soft-embrace" : "text-ink-muted",
                     )}
                   >
-                    {symbol}
+                    {cat === "estimated_ovulation" ? <Sparkles className="h-3 w-3" /> : <Droplet className="h-3 w-3" fill={cat === "recorded_menstruation" ? "currentColor" : "none"} />}
+                    <span className="sr-only">{symbol}</span>
                   </span>
-                ) : null}
+                ) : cat === "estimated_follicular" ? <Flower2 className="mt-0.5 h-3 w-3 text-deep-love" aria-hidden="true" /> : cat === "estimated_luteal" ? <MoonStar className="mt-0.5 h-3 w-3 text-[#655081]" aria-hidden="true" /> : null}
               </button>
             );
           })}
@@ -438,6 +444,8 @@ export function CalendarClient({
               </div>
             ) : null}
           </div>
+        ) : selectedDate > today ? (
+          <CardDescription>Future dates are estimates only. Confirmed period records can be added on or before today.</CardDescription>
         ) : authenticated ? (
           <form onSubmit={handleSaveEpisode} className="space-y-3 pt-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
