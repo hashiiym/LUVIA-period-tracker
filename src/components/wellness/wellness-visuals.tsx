@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { CyclePhase, FlowIntensity, MoodOption } from "@/types/domain";
 
 const moods: Record<MoodOption, string> = {
@@ -73,6 +74,7 @@ export function PhaseArt({ phase, isEstimate }: { phase: CyclePhase; isEstimate:
 }
 
 export function HydrationArt({ amount }: { amount: number | null }) {
+  const clipId = useId();
   const visualMax = 3000;
   const valid = amount !== null && Number.isFinite(amount) && amount >= 0;
   const fraction = valid && amount !== null ? Math.min(1, amount / visualMax) : 0;
@@ -80,9 +82,9 @@ export function HydrationArt({ amount }: { amount: number | null }) {
   return (
     <div className="flex items-center gap-4 rounded-2xl bg-[#edf6ff] p-3">
       <svg viewBox="0 0 96 112" className="h-24 w-20 shrink-0" aria-hidden="true">
-        <defs><clipPath id="luvia-water-drop"><path d="M48 7 C36 27 10 51 10 72 A38 38 0 0 0 86 72 C86 51 60 27 48 7Z" /></clipPath></defs>
+        <defs><clipPath id={clipId}><path d="M48 7 C36 27 10 51 10 72 A38 38 0 0 0 86 72 C86 51 60 27 48 7Z" /></clipPath></defs>
         <path d="M48 7 C36 27 10 51 10 72 A38 38 0 0 0 86 72 C86 51 60 27 48 7Z" fill="#dbeafa" stroke="#a8cce8" strokeWidth="2" />
-        <g clipPath="url(#luvia-water-drop)">
+        <g clipPath={`url(#${clipId})`}>
           {fraction > 0 ? <path className="luvia-water-fill" d={`M0 ${y} Q24 ${y - 8} 48 ${y} T96 ${y} V112 H0Z`} fill="#378bc5" /> : null}
         </g>
         <path d="M32 40 Q18 57 21 71" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" opacity=".8" />

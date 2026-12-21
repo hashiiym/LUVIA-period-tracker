@@ -103,3 +103,43 @@ test("service worker serves public-only manifest rules", async ({ request }) => 
   const text = await sw.text();
   expect(text).toContain('const PUBLIC_ASSETS = ["/manifest.webmanifest", "/icons/icon.svg"]');
 });
+
+test("UI refresh layouts hold zero overflow at 320, 360, 390, and 430px and support interactive controls", async ({
+  page,
+}) => {
+  const widths = [320, 360, 390, 430];
+  const refreshRoutes = ["/today", "/log", "/calendar", "/care", "/partner/today", "/partner/care"];
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const route of refreshRoutes) {
+      await page.goto(route);
+      await expect(page.locator("main")).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow, `Overflow on ${route} at ${width}px`).toBe(false);
+    }
+  }
+
+  // Verify interactive wellness tiles and hydration quick-add at 360px
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/log");
+  await page.getByRole("button", { name: "Calm" }).click();
+  await expect(page.getByRole("button", { name: "Calm" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Light" }).click();
+  await expect(page.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "+ 150 ml" }).click();
+  await expect(page.getByText("150 ml", { exact: true })).toBeVisible();
+  const isWaterValid = await page
+    .getByLabel(/Water \(ml\)/i)
+    .evaluate((el) => (el as HTMLInputElement).checkValidity());
+  expect(isWaterValid).toBe(true);
+
+  // Verify calendar future-date guard
+  await page.goto("/calendar");
+  const nextMonthBtn = page.getByRole("button", { name: "Next month" });
+  await nextMonthBtn.click();
+  await page.getByRole("grid").getByRole("button").first().click();
+  await expect(page.getByText(/Future dates are estimates only/i)).toBeVisible();
+});

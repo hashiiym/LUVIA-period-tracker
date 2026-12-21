@@ -57,6 +57,11 @@ const FLOW_OPTIONS: Array<{ value: FlowIntensity; label: string }> = [
   { value: "very_heavy", label: "Very heavy" },
 ];
 
+function formatSleepHours(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return "";
+  return String(Math.round((minutes / 60) * 100) / 100);
+}
+
 export function DailyLogClient({
   authenticated,
   today,
@@ -81,7 +86,7 @@ export function DailyLogClient({
   const [pain, setPain] = useState(initialLog?.pain === null || initialLog?.pain === undefined ? "" : String(initialLog.pain));
   const [energy, setEnergy] = useState(initialLog?.energy === null || initialLog?.energy === undefined ? "" : String(initialLog.energy));
   const [sleepHours, setSleepHours] = useState(
-    initialLog?.sleep_minutes == null ? "" : String(initialLog.sleep_minutes / 60),
+    formatSleepHours(initialLog?.sleep_minutes),
   );
   const [waterMl, setWaterMl] = useState(initialLog?.water_ml == null ? "" : String(initialLog.water_ml));
   const [sleepQuality, setSleepQuality] = useState(initialLog?.sleep_quality == null ? "" : String(initialLog.sleep_quality));
@@ -130,7 +135,7 @@ export function DailyLogClient({
       setSpotting(entry?.spotting ?? false);
       setPain(entry?.pain == null ? "" : String(entry.pain));
       setEnergy(entry?.energy == null ? "" : String(entry.energy));
-      setSleepHours(entry?.sleep_minutes == null ? "" : String(entry.sleep_minutes / 60));
+      setSleepHours(formatSleepHours(entry?.sleep_minutes));
       setSleepQuality(entry?.sleep_quality == null ? "" : String(entry.sleep_quality));
       setWaterMl(entry?.water_ml == null ? "" : String(entry.water_ml));
       setActivityMin(entry?.activity_minutes == null ? "" : String(entry.activity_minutes));
@@ -519,7 +524,7 @@ export function DailyLogClient({
                 type="number"
                 min={0}
                 max={10000}
-                step="100"
+                step="1"
                 value={waterMl}
                 onChange={(e) => setWaterMl(e.target.value)}
                 placeholder="e.g. 1800"
