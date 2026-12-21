@@ -65,25 +65,45 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 1. Upsert private profile
-  const { error: profileErr } = await supabase.from("profiles").upsert({
-    id: user.id,
-    nickname: data.nickname || null,
-    timezone: data.timezone,
-    locale: "en",
-    adult_eligible: true,
-    onboarding_completed: true,
-  });
+  // 1. Upsert private profile (explicit onConflict on PK)
+  const { error: profileErr } = await supabase.from("profiles").upsert(
+    {
+      id: user.id,
+      nickname: data.nickname || null,
+      timezone: data.timezone,
+      locale: "en",
+      adult_eligible: true,
+      onboarding_completed: true,
+    },
+    { onConflict: "id" },
+  );
 
   if (profileErr) {
-    return jsonNoStore(createSafeApiError("INTERNAL_ERROR", "Unable to save profile."), 500);
+    // Log error code only — never PII, emails, or health values.
+    console.error("[onboarding] profile_upsert_failed", {
+      code: profileErr.code ?? "UNKNOWN",
+    });
+    const safeCode =
+      profileErr.code && /^(42P01|42501|42703|23503|PGRST\d+)$/.test(profileErr.code)
+        ? ` (${profileErr.code})`
+        : "";
+    return jsonNoStore(
+      createSafeApiError("INTERNAL_ERROR", `Unable to save profile.${safeCode}`),
+      500,
+    );
   }
 
   // 2. Record adult eligibility & privacy consent
-  await supabase.from("privacy_consents").insert([
+  const { error: consentErr } = await supabase.from("privacy_consents").insert([
     { user_id: user.id, consent_type: "adult_eligibility", policy_version: "v1.1" },
     { user_id: user.id, consent_type: "privacy_notice", policy_version: "v1.1" },
   ]);
+
+  if (consentErr) {
+    console.error("[onboarding] consent_insert_failed", {
+      code: consentErr.code ?? "UNKNOWN",
+    });
+  }
 
   // 3. Upsert cycle preferences only for personal mode (partner requires zero menstrual history)
   if (data.role === "personal") {
