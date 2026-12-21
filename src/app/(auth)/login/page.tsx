@@ -1,16 +1,64 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { LuviaWordmark } from "@/components/brand/luvia-wordmark";
-import { PreviewBanner } from "@/components/layout/app-shell";
 import { Alert } from "@/components/ui/feedback";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { MedicalDisclaimer } from "@/components/wellness/cards";
+import { authCredentialsSchema } from "@/lib/validation/schemas";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/config/env";
 
 export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const configured = isSupabaseConfigured();
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+
+    const parsed = authCredentialsSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setError("Enter a valid email and a password of at least 8 characters.");
+      return;
+    }
+
+    if (!configured) {
+      setError("Authentication is not configured in this environment.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
+      if (signInError) {
+        // Generic message avoids exposing whether an email account exists.
+        setError("Unable to sign in with those credentials. Please check and try again.");
+        return;
+      }
+      router.push("/today");
+      router.refresh();
+    } catch {
+      setError("Unable to reach authentication service. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-svh flex flex-col bg-warm-care">
-      <PreviewBanner />
       <main
         id="main-content"
         className="flex-1 flex items-center justify-center px-4 py-10"
@@ -24,13 +72,14 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <Alert tone="info" title="Phase 0 authentication scaffold">
-            Live Supabase Auth sign-in connects in Phase 1. Do not enter real passwords or health
-            data yet.
-          </Alert>
+          {error ? (
+            <Alert tone="warning" title="Sign-in issue">
+              {error}
+            </Alert>
+          ) : null}
 
           <Card>
-            <form className="space-y-4" action="/today">
+            <form className="space-y-4" onSubmit={handleSubmit} noValidate>
               <div className="space-y-1.5">
                 <Label htmlFor="login-email">Email</Label>
                 <Input
@@ -39,7 +88,9 @@ export default function LoginPage() {
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
-                  disabled
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
                 />
               </div>
               <div className="space-y-1.5">
@@ -58,28 +109,28 @@ export default function LoginPage() {
                   type="password"
                   autoComplete="current-password"
                   placeholder="••••••••"
-                  disabled
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
                 />
               </div>
 
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Signing in..." : "Sign in"}
+              </Button>
+
               <Link
                 href="/today"
-                className={buttonVariants({ variant: "primary", className: "w-full" })}
-              >
-                Open synthetic personal preview
-              </Link>
-              <Link
-                href="/partner/today"
                 className={buttonVariants({ variant: "secondary", className: "w-full" })}
               >
-                Open synthetic partner preview
+                Explore synthetic preview
               </Link>
             </form>
 
             <p className="mt-5 text-center text-xs text-ink-muted">
               New to Luvia?{" "}
               <Link href="/register" className="font-semibold text-deep-love hover:underline">
-                Create account scaffold
+                Create an account
               </Link>
             </p>
           </Card>

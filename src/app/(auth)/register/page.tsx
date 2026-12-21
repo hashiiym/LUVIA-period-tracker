@@ -1,17 +1,89 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { LuviaWordmark } from "@/components/brand/luvia-wordmark";
-import { PreviewBanner } from "@/components/layout/app-shell";
 import { Alert } from "@/components/ui/feedback";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { MedicalDisclaimer } from "@/components/wellness/cards";
+import { adultEligibilitySchema, authCredentialsSchema } from "@/lib/validation/schemas";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/config/env";
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [adultEligible, setAdultEligible] = useState(false);
+  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const configured = isSupabaseConfigured();
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const creds = authCredentialsSchema.safeParse({ email, password });
+    if (!creds.success) {
+      setError("Enter a valid email and a password of at least 8 characters.");
+      return;
+    }
+
+    const consent = adultEligibilitySchema.safeParse({
+      adultEligible,
+      privacyAcknowledged,
+    });
+    if (!consent.success) {
+      setError("Please confirm you are 18+ and acknowledge the privacy notice.");
+      return;
+    }
+
+    if (!configured) {
+      setError("Registration is not configured in this environment.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: creds.data.email,
+        password: creds.data.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+          data: {
+            adult_eligible: true,
+          },
+        },
+      });
+      if (signUpError) {
+        setError("Unable to create your account right now. Please try again.");
+        return;
+      }
+      if (data.session) {
+        router.push("/onboarding");
+        router.refresh();
+        return;
+      }
+      setSuccess(
+        "Check your email to verify your account, then return to complete onboarding.",
+      );
+    } catch {
+      setError("Unable to reach authentication service. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-svh flex flex-col bg-warm-care">
-      <PreviewBanner />
       <main
         id="main-content"
         className="flex-1 flex items-center justify-center px-4 py-10"
@@ -25,19 +97,30 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          <Alert tone="info" title="Phase 0 registration scaffold">
-            Verified email/password registration connects to Supabase Auth in Phase 1.
-          </Alert>
+          {error ? (
+            <Alert tone="warning" title="Registration issue">
+              {error}
+            </Alert>
+          ) : null}
+
+          {success ? (
+            <Alert tone="success" title="Verify your email">
+              {success}
+            </Alert>
+          ) : null}
 
           <Card>
-            <form className="space-y-4">
+            <form className="space-y-4" onSubmit={handleSubmit} noValidate>
               <div className="space-y-1.5">
                 <Label htmlFor="reg-email">Email</Label>
                 <Input
                   id="reg-email"
                   type="email"
+                  autoComplete="email"
                   placeholder="you@example.com"
-                  disabled
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
                 />
               </div>
               <div className="space-y-1.5">
@@ -45,8 +128,11 @@ export default function RegisterPage() {
                 <Input
                   id="reg-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="At least 8 characters"
-                  disabled
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
                 />
               </div>
 
@@ -55,12 +141,22 @@ export default function RegisterPage() {
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   Required before continuing (FR-01)
                 </p>
-                <label className="flex items-start gap-2.5 cursor-not-allowed opacity-80">
-                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#850E35]" disabled />
+                <label className="flex items-start gap-2.5 cursor-pointer min-h-9">
+                  <input
+                    type="checkbox"
+                    checked={adultEligible}
+                    onChange={(e) => setAdultEligible(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#850E35]"
+                  />
                   <span>I confirm I am an adult (18 years or older).</span>
                 </label>
-                <label className="flex items-start gap-2.5 cursor-not-allowed opacity-80">
-                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#850E35]" disabled />
+                <label className="flex items-start gap-2.5 cursor-pointer min-h-9">
+                  <input
+                    type="checkbox"
+                    checked={privacyAcknowledged}
+                    onChange={(e) => setPrivacyAcknowledged(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#850E35]"
+                  />
                   <span>
                     I acknowledge Luvia&apos;s privacy notice. My personal records remain private
                     unless I explicitly share them.
@@ -68,9 +164,13 @@ export default function RegisterPage() {
                 </label>
               </div>
 
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Creating account..." : "Create account"}
+              </Button>
+
               <Link
                 href="/onboarding"
-                className={buttonVariants({ variant: "primary", className: "w-full" })}
+                className={buttonVariants({ variant: "secondary", className: "w-full" })}
               >
                 Preview onboarding flow
               </Link>

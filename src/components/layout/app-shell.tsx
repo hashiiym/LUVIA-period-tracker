@@ -9,6 +9,7 @@ import {
   Eye,
   Heart,
   HeartHandshake,
+  LogOut,
   PlusCircle,
   Settings,
   Sparkles,
@@ -100,14 +101,50 @@ export function ModeSwitcher({
   );
 }
 
+export function SignOutButton({ compact = false }: { compact?: boolean }) {
+  const router = useRouter();
+
+  async function handleSignOut() {
+    clearPrivateClientCaches();
+    try {
+      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Fail gracefully if session is already expired or env is unconfigured.
+    }
+    router.push("/login");
+    router.refresh();
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleSignOut}
+      aria-label="Sign out"
+      className={cn(
+        "inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-xs font-semibold text-ink-muted hover:text-deep-love hover:bg-soft-embrace/25 transition-colors min-h-11 px-3 cursor-pointer",
+        compact ? "min-w-11 px-2.5" : "w-full justify-between px-3.5",
+      )}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className={compact ? "sr-only" : ""}>Sign out</span>
+      </span>
+    </button>
+  );
+}
+
 function DesktopSidebar({
   mode,
   primaryNav,
   secondaryNav,
+  isAuthenticated,
 }: {
   mode: AppMode;
   primaryNav: readonly NavItem[];
   secondaryNav: readonly NavItem[];
+  isAuthenticated: boolean;
 }) {
   const pathname = usePathname();
 
@@ -169,6 +206,7 @@ function DesktopSidebar({
 
       <div className="mt-4 pt-4 border-t border-border space-y-2">
         <ModeSwitcher currentMode={mode} />
+        {isAuthenticated ? <SignOutButton /> : null}
       </div>
     </aside>
   );
@@ -222,9 +260,11 @@ function BottomNav({
 
 export function AppShell({
   mode,
+  isAuthenticated = false,
   children,
 }: {
   mode: AppMode;
+  isAuthenticated?: boolean;
   children: React.ReactNode;
 }) {
   const primaryNav = mode === "personal" ? PERSONAL_BOTTOM_NAV : PARTNER_BOTTOM_NAV;
@@ -238,10 +278,11 @@ export function AppShell({
         mode={mode}
         primaryNav={primaryNav}
         secondaryNav={secondaryNav}
+        isAuthenticated={isAuthenticated}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <PreviewBanner />
+        {!isAuthenticated ? <PreviewBanner /> : null}
 
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-warm-care/95 backdrop-blur-sm px-4 py-2.5 md:px-6">
           <div className="flex items-center gap-2 min-w-0 md:hidden">

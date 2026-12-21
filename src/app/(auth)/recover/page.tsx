@@ -1,15 +1,52 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { LuviaWordmark } from "@/components/brand/luvia-wordmark";
-import { PreviewBanner } from "@/components/layout/app-shell";
 import { Alert } from "@/components/ui/feedback";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/config/env";
+import { z } from "zod";
+
+const emailSchema = z.string().trim().email();
 
 export default function RecoverPage() {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!emailSchema.safeParse(email).success) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      setError("Recovery is not configured in this environment.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
+      });
+    } catch {
+      // Intentionally suppress existence/transport details to prevent enumeration.
+    } finally {
+      setLoading(false);
+      setSubmitted(true);
+    }
+  }
+
   return (
     <div className="min-h-svh flex flex-col bg-warm-care">
-      <PreviewBanner />
       <main
         id="main-content"
         className="flex-1 flex items-center justify-center px-4 py-10"
@@ -23,20 +60,30 @@ export default function RecoverPage() {
             </p>
           </div>
 
-          <Alert tone="info" title="Phase 0 recovery scaffold">
-            Safe recovery emails connect to Supabase Auth in Phase 1.
-          </Alert>
+          {error ? <Alert tone="warning">{error}</Alert> : null}
+          {submitted ? (
+            <Alert tone="success" title="Request received">
+              If an account matches that email, a password reset link has been sent.
+            </Alert>
+          ) : null}
 
           <Card className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="recover-email">Email</Label>
-              <Input
-                id="recover-email"
-                type="email"
-                placeholder="you@example.com"
-                disabled
-              />
-            </div>
+            <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+              <div className="space-y-1.5">
+                <Label htmlFor="recover-email">Email</Label>
+                <Input
+                  id="recover-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Sending..." : "Send reset link"}
+              </Button>
+            </form>
             <Link
               href="/login"
               className={buttonVariants({ variant: "secondary", className: "w-full" })}

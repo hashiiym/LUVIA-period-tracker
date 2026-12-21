@@ -1,35 +1,61 @@
-import { Calendar } from "lucide-react";
-import { PhaseLegend } from "@/components/calendar/phase-legend";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/feedback";
-import { MedicalDisclaimer } from "@/components/wellness/cards";
+import { isSupabaseConfigured } from "@/config/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  loadPersonalDashboardSnapshot,
+  type PersonalDashboardSnapshot,
+} from "@/features/periods/service";
+import { computePrediction } from "@/lib/cycle-engine";
+import { formatLocalDateParts } from "@/lib/cycle-engine/local-date";
+import { CalendarClient } from "@/components/calendar/calendar-client";
 
-export default function PersonalCalendarPage() {
-  return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
-          Calendar · Phase 1 scaffold
-        </p>
-        <h1 className="font-serif text-3xl text-ink mt-1">Your cycle calendar</h1>
-      </div>
+export const dynamic = "force-dynamic";
 
-      <EmptyState
-        icon={<Calendar className="h-5 w-5" aria-hidden="true" />}
-        title="No confirmed periods recorded yet"
-        description="Interactive month/year navigation, confirmed episodes, and next-cycle estimates connect in Phase 1 using local calendar dates."
+export default async function PersonalCalendarPage() {
+  let snapshot: PersonalDashboardSnapshot | null = null;
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        snapshot = await loadPersonalDashboardSnapshot(supabase, user.id);
+      }
+    } catch {
+      snapshot = null;
+    }
+  }
+
+  if (snapshot) {
+    return (
+      <CalendarClient
+        authenticated
+        today={snapshot.today}
+        periods={snapshot.periods.map((p) => ({
+          id: p.id,
+          start_date: p.start_date,
+          end_date: p.end_date,
+        }))}
+        prediction={snapshot.prediction}
+        weekStart={snapshot.preferences?.week_start ?? 1}
+        showFertilityEstimates={snapshot.preferences?.show_fertility_estimates ?? false}
       />
+    );
+  }
 
-      <Card>
-        <CardTitle className="mb-1">Accessible phase legend</CardTitle>
-        <CardDescription className="mb-4">
-          Confirmed dates and estimated phases are always distinguished by pattern, symbol, text,
-          and colour. Safe days are never marked.
-        </CardDescription>
-        <PhaseLegend includeOvulation />
-      </Card>
+  const today = formatLocalDateParts();
+  const previewPrediction = computePrediction({ episodes: [], today });
 
-      <MedicalDisclaimer />
-    </div>
+  return (
+    <CalendarClient
+      authenticated={false}
+      today={today}
+      periods={[]}
+      prediction={previewPrediction}
+      weekStart={1}
+      showFertilityEstimates={false}
+    />
   );
 }
