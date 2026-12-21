@@ -53,6 +53,19 @@ test("api health returns ok with no-store header", async ({ request }) => {
   expect(body.status).toBe("ok");
 });
 
+test("login and register render Continue with Google and handle cancelled OAuth gracefully", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
+
+  await page.goto("/login?error=oauth_cancelled");
+  await expect(page.getByText(/Google sign-in was cancelled/i)).toBeVisible();
+
+  await page.goto("/register");
+  await expect(page.getByRole("button", { name: /Continue with Google/i })).toBeVisible();
+});
+
 test("unauthenticated private, together, and messaging endpoints fail closed with 401 no-store", async ({
   request,
 }) => {

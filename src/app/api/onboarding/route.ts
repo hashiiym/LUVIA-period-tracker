@@ -6,6 +6,11 @@ import { recomputeAndPersistPrediction } from "@/features/periods/service";
 import { NO_STORE_HEADERS } from "@/lib/security/headers";
 import { createSafeApiError } from "@/lib/validation/schemas";
 import { daysBetweenLocalDates, todayInTimezone } from "@/lib/cycle-engine/local-date";
+import {
+  isInvitePath,
+  POST_AUTH_NEXT_COOKIE,
+  sanitizeInternalNextPath,
+} from "@/lib/security/redirects";
 
 function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
@@ -137,8 +142,22 @@ export async function POST(request: NextRequest) {
     await recomputeAndPersistPrediction(supabase, user.id, false);
   }
 
-  return jsonNoStore({
-    ok: true,
-    redirectTo: data.role === "partner" ? "/partner/today" : "/today",
+  // Preserve any pending invite link path cleanly after onboarding (never auto-approved).
+  const rawCookieNext = request.cookies.get(POST_AUTH_NEXT_COOKIE)?.value;
+  const decodedNext = rawCookieNext ? decodeURIComponent(rawCookieNext) : null;
+  const safeNext = sanitizeInternalNextPath(decodedNext);
+  const redirectTo =
+    safeNext && isInvitePath(safeNext)
+      ? safeNext
+      : data.role === "partner"
+        ? "/partner/today"
+        : "/today";
+
+  const response = jsonNoStore({ ok: true, redirectTo });
+  response.cookies.set(POST_AUTH_NEXT_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
   });
+  return response;
 }

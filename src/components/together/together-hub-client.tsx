@@ -447,14 +447,33 @@ export function TogetherHubClient({
         <Card>
           <CardTitle>Sign in to connect</CardTitle>
           <CardDescription className="mt-1 mb-4">
-            Create separate adult accounts to generate expiring connection codes, approve sharing
-            scopes, and send Love Notes.
+            {inviteTokenFromUrl
+              ? "Sign in with Google or email to review and redeem your invitation link. Nothing is approved automatically."
+              : "Create separate adult accounts to generate expiring connection codes, approve sharing scopes, and send Love Notes."}
           </CardDescription>
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/register" className={buttonVariants({ variant: "primary", size: "sm" })}>
+            <Link
+              href={
+                inviteTokenFromUrl
+                  ? `/register?next=${encodeURIComponent(
+                      `${mode === "partner" ? "/partner/settings" : "/together"}?invite=${inviteTokenFromUrl}`,
+                    )}`
+                  : "/register"
+              }
+              className={buttonVariants({ variant: "primary", size: "sm" })}
+            >
               Create account
             </Link>
-            <Link href="/login" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Link
+              href={
+                inviteTokenFromUrl
+                  ? `/login?next=${encodeURIComponent(
+                      `${mode === "partner" ? "/partner/settings" : "/together"}?invite=${inviteTokenFromUrl}`,
+                    )}`
+                  : "/login"
+              }
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
               Sign in
             </Link>
           </div>
