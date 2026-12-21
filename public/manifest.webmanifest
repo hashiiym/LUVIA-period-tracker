@@ -1,0 +1,18 @@
+{
+  "name": "Luvia — Love in every phase.",
+  "short_name": "Luvia",
+  "description": "Privacy-first menstrual health and wellness companion with optional Luvia Together.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF5E4",
+  "theme_color": "#850E35",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

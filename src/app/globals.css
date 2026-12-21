@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+/**
+ * Luvia V1.1 — Approved Design System Tokens (PRD §6)
+ * Burgundy, rose, blush, cream palette with lavender, muted gold, and sage accents.
+ * Aim for WCAG 2.2 AA contrast, >=44px touch targets, and reduced-motion support.
+ */
+@theme inline {
+  /* Core brand palette */
+  --color-deep-love: #850e35;
+  --color-deep-love-hover: #6d0b2b;
+  --color-rose-bloom: #ee6983;
+  --color-soft-embrace: #ffc4c4;
+  --color-warm-care: #fff5e4;
+  --color-surface: #fffcfa;
+  --color-ink: #301c25;
+  --color-ink-muted: #69575f;
+  --color-border: #eedfe3;
+
+  /* Phase & wellness markers (always paired with text/pattern) */
+  --color-luteal: #b7a1cf;
+  --color-ovulation: #c8a46a;
+  --color-wellness: #91b4a1;
+
+  /* Semantic aliases */
+  --color-background: var(--color-warm-care);
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-deep-love);
+  --color-primary-foreground: #fffcfa;
+  --color-accent: var(--color-soft-embrace);
+  --color-accent-foreground: var(--color-ink);
+
+  /* Typography */
+  --font-sans: var(--font-manrope), "Manrope", system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-dm-serif), "DM Serif Display", Georgia, serif;
+
+  /* Radii scale (12–24px) */
+  --radius-control: 0.875rem;
+  --radius-card: 1.25rem;
+  --radius-hero: 1.5rem;
+
+  /* Spacing helpers */
+  --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-warm-care);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--color-warm-care);
+    color: var(--color-ink);
+    min-height: 100svh;
+    overflow-x: clip;
+  }
+
+  /* Clear accessible focus indicators */
+  *:focus-visible {
+    outline: 2px solid var(--color-deep-love);
+    outline-offset: 2px;
+  }
+
+  /* Respect user motion preferences globally */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Signature subtle rose gradient reserved for key hero cards only */
+.luvia-hero-gradient {
+  background: linear-gradient(145deg, #fffcfa 0%, #ffeaea 48%, #ffc4c4 100%);
+}
+
+.luvia-burgundy-gradient {
+  background: linear-gradient(145deg, #850e35 0%, #9f1b49 58%, #b93660 100%);
+}
+
+/* Non-colour hatch pattern for estimated phases & accessible legends */
+.luvia-pattern-estimated {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(238, 105, 131, 0.14),
+    rgba(238, 105, 131, 0.14) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.5rem;
+  z-index: 100;
+  border-radius: 0.75rem;
+  background-color: var(--color-deep-love);
+  color: #fffcfa;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+}
