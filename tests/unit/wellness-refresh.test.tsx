@@ -30,7 +30,7 @@ describe("Expressive wellness controls", () => {
     render(<DailyLogClient authenticated today="2026-12-21" initialLog={null}
       symptoms={[]} canShareMood canShareSymptoms={false} />);
     fireEvent.change(screen.getByLabelText("Local date"), { target: { value: "2026-12-19" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Sad", exact: true })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Sad$/ })).toHaveAttribute("aria-pressed", "true"));
     expect(fetchMock).toHaveBeenCalledWith("/api/logs?date=2026-12-19", { cache: "no-store" });
     expect(screen.queryByRole("button", { name: "Share mood" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "+ 250 ml" }));
