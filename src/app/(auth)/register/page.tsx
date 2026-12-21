@@ -21,9 +21,43 @@ export default function RegisterPage() {
   const [adultEligible, setAdultEligible] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const configured = isSupabaseConfigured();
+
+  async function handleResend() {
+    if (!email.trim() || !configured) return;
+    setResending(true);
+    setError(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+        },
+      });
+      if (resendErr) {
+        if (resendErr.status === 429 || resendErr.code === "over_email_send_rate_limit") {
+          setError(
+            "Email sending rate limit reached on Supabase's default mail server. Wait a bit, or confirm the test user in Supabase Dashboard → Authentication → Users.",
+          );
+          return;
+        }
+        setError("Could not resend the verification email right now. Please try again shortly.");
+        return;
+      }
+      setSuccess(
+        "Verification email resent. Check your inbox, Spam, and Promotions folders.",
+      );
+    } catch {
+      setError("Unable to reach authentication service. Please try again.");
+    } finally {
+      setResending(false);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -64,6 +98,15 @@ export default function RegisterPage() {
         },
       });
       if (signUpError) {
+        if (
+          signUpError.status === 429 ||
+          signUpError.code === "over_email_send_rate_limit"
+        ) {
+          setError(
+            "Email rate limit reached on Supabase's free default sender. Try again later or configure custom SMTP in Supabase Auth settings.",
+          );
+          return;
+        }
         setError("Unable to create your account right now. Please try again.");
         return;
       }
@@ -105,7 +148,18 @@ export default function RegisterPage() {
 
           {success ? (
             <Alert tone="success" title="Verify your email">
-              {success}
+              <div className="space-y-2.5">
+                <p>{success}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleResend()}
+                  disabled={resending}
+                >
+                  {resending ? "Resending..." : "Resend verification email"}
+                </Button>
+              </div>
             </Alert>
           ) : null}
 
