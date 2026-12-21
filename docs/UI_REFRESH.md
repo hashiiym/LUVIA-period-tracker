@@ -11,3 +11,5 @@ No schema, partner permissions, authentication, service worker or prediction-mod
 
 ## Verification required before merging
 Run npm ci, npm run typecheck, npm run lint, npm test, npm run test:security, npm run test:e2e, npm run build. Verify 320–430px widths; date switching, save/reload, water increments, explicit mood/symptom sharing, calendar future-date behavior and partner-access regressions using synthetic accounts. The branch was prepared by inspecting GitHub source; runtime/build tests were not executed in the editing environment.
+
+Follow-up: original phase botanical SVG artwork, two decorative partner summary icons (no new shared fields), unsaved-date-switch confirmation, historical share buttons hidden, and a focused UI regression test file. Run the tests before merging.

@@ -81,13 +81,14 @@ export function DailyLogClient({
   const [pain, setPain] = useState(initialLog?.pain === null || initialLog?.pain === undefined ? "" : String(initialLog.pain));
   const [energy, setEnergy] = useState(initialLog?.energy === null || initialLog?.energy === undefined ? "" : String(initialLog.energy));
   const [sleepHours, setSleepHours] = useState(
-    initialLog?.sleep_minutes ? String(Math.round((initialLog.sleep_minutes / 60) * 10) / 10) : "",
+    initialLog?.sleep_minutes == null ? "" : String(initialLog.sleep_minutes / 60),
   );
   const [waterMl, setWaterMl] = useState(initialLog?.water_ml == null ? "" : String(initialLog.water_ml));
   const [sleepQuality, setSleepQuality] = useState(initialLog?.sleep_quality == null ? "" : String(initialLog.sleep_quality));
   const [loadingDate, setLoadingDate] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [activityMin, setActivityMin] = useState(
-    initialLog?.activity_minutes ? String(initialLog.activity_minutes) : "",
+    initialLog?.activity_minutes == null ? "" : String(initialLog.activity_minutes),
   );
   const [notes, setNotes] = useState(initialLog?.notes ?? "");
   const [symptomStatus, setSymptomStatus] = useState<SymptomStatus>(
@@ -113,7 +114,8 @@ export function DailyLogClient({
 
   async function selectLogDate(date: string) {
     if (!date || date > today || date === logDate || loadingDate || saving || sharing) return;
-    if (!authenticated) { setLogDate(date); return; }
+    if (dirty && !window.confirm("Switch dates and discard unsaved changes?")) return;
+    if (!authenticated) { setLogDate(date); setDirty(false); return; }
     setLoadingDate(true);
     setFeedback(null);
     try {
@@ -135,6 +137,7 @@ export function DailyLogClient({
       setNotes(entry?.notes ?? "");
       setSelectedSymptoms(entry?.symptom_ids ?? []);
       setSymptomStatus(entry?.symptom_status ?? "not_logged");
+      setDirty(false);
     } catch {
       setFeedback({ tone: "warning", text: "Could not load that date. Your current entry is unchanged." });
     } finally { setLoadingDate(false); }
@@ -183,6 +186,7 @@ export function DailyLogClient({
         tone: "success",
         text: "Saved privately. Any earlier shared daily snapshot for this date was withdrawn until you explicitly re-share.",
       });
+      setDirty(false);
       router.refresh();
     } catch {
       setFeedback({ tone: "warning", text: "Network error saving log." });
@@ -258,6 +262,7 @@ export function DailyLogClient({
       setNotes("");
       setSelectedSymptoms([]);
       setSymptomStatus("not_logged");
+      setDirty(false);
       setFeedback({ tone: "info", text: "Daily log deleted and any shared snapshot withdrawn." });
       router.refresh();
     } finally {
@@ -295,7 +300,9 @@ export function DailyLogClient({
 
       {feedback ? <Alert tone={feedback.tone}>{feedback.text}</Alert> : null}
 
-      <form onSubmit={handleSave}>
+      <form onSubmit={handleSave}
+        onChangeCapture={(event) => { if ((event.target as HTMLElement).id !== "log-date") setDirty(true); }}
+        onClickCapture={(event) => { if ((event.target as HTMLElement).closest("button[aria-pressed], button[data-draft-change]")) setDirty(true); }}>
         <fieldset disabled={loadingDate || saving || sharing} className="min-w-0 space-y-4">
         <Card className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -321,7 +328,7 @@ export function DailyLogClient({
               <CardTitle>Mood (optional)</CardTitle>
               <CardDescription>Nothing is shared unless you explicitly tap Share.</CardDescription>
             </div>
-            {authenticated && canShareMood && mood ? (
+            {authenticated && logDate === today && canShareMood && mood ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -367,7 +374,7 @@ export function DailyLogClient({
               <CardTitle>Symptoms (optional)</CardTitle>
               <CardDescription>Distinguishes &ldquo;none&rdquo; from not logged.</CardDescription>
             </div>
-            {authenticated && canShareSymptoms && selectedSymptoms.length > 0 ? (
+            {authenticated && logDate === today && canShareSymptoms && selectedSymptoms.length > 0 ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -459,7 +466,7 @@ export function DailyLogClient({
           <HydrationArt amount={waterMl === "" ? null : Number(waterMl)} />
           <div className="flex flex-wrap gap-2" role="group" aria-label="Quick add water to daily log">
             {[150, 250, 500].map((ml) => (
-              <Button key={ml} type="button" variant="secondary" size="sm" onClick={() => setWaterMl((v) => String(Math.min(10000, Math.max(0, Number(v) || 0) + ml)))}>+ {ml} ml</Button>
+              <Button key={ml} data-draft-change type="button" variant="secondary" size="sm" onClick={() => setWaterMl((v) => String(Math.min(10000, Math.max(0, Number(v) || 0) + ml)))}>+ {ml} ml</Button>
             ))}
           </div>
           <p className="text-xs text-ink-muted">Water changes are saved with your daily log.</p>
@@ -495,7 +502,7 @@ export function DailyLogClient({
                 type="number"
                 min={0}
                 max={24}
-                step="0.5"
+                step="any"
                 value={sleepHours}
                 onChange={(e) => setSleepHours(e.target.value)}
                 placeholder="e.g. 7.5"

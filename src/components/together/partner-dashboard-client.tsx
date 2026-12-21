@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { QuoteCard } from "@/components/wellness/cards";
+import { CareArt } from "@/components/wellness/wellness-visuals";
 import {
   SYNTHETIC_PARTNER_PREVIEW,
   SYNTHETIC_SUPPORT_SUGGESTIONS,
@@ -259,7 +260,7 @@ export function PartnerDashboardClient({ authenticated }: { authenticated: boole
           </div>
 
           <div className="rounded-xl border border-border bg-surface/90 p-3.5 space-y-1.5">
-            <p className="text-xs font-medium text-ink-muted">Upcoming period</p>
+            <div className="flex items-center gap-2"><CareArt category="cycle" /><p className="text-xs font-medium text-ink-muted">Upcoming period</p></div>
             <p className="text-sm font-semibold text-ink tabular-nums">
               {summary.upcomingPeriod
                 ? `${formatShortDate(summary.upcomingPeriod.earliestDate)} – ${formatShortDate(summary.upcomingPeriod.latestDate)}`
@@ -285,7 +286,7 @@ export function PartnerDashboardClient({ authenticated }: { authenticated: boole
           </div>
 
           <div className="rounded-xl border border-border bg-surface/90 p-3.5 space-y-1.5">
-            <p className="text-xs font-medium text-ink-muted">Mood today</p>
+            <div className="flex items-center gap-2"><CareArt category="mood" /><p className="text-xs font-medium text-ink-muted">Mood today</p></div>
             <p className="text-sm font-semibold text-ink capitalize">
               {summary.moodToday ? summary.moodToday.mood : "No current update"}
             </p>

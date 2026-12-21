@@ -51,7 +51,18 @@ export function PhaseArt({ phase, isEstimate }: { phase: CyclePhase; isEstimate:
   const p = phases[phase];
   return (
     <div className="flex items-center gap-4 rounded-2xl p-4" style={{ backgroundColor: p.color }}>
-      <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/70 text-4xl">{p.symbol}</span>
+      <svg aria-hidden="true" viewBox="0 0 100 100" className="h-20 w-20 shrink-0">
+        <circle cx="50" cy="50" r="47" fill="#fff" opacity=".55" />
+        <path d="M50 86 Q49 61 51 39" stroke="#668d77" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M50 73 C23 76 18 52 20 50 C37 49 49 59 50 73Z" fill="#8eb6a1" />
+        <path d="M51 64 C52 49 70 45 80 46 C80 59 65 68 51 64Z" fill="#a9c9ac" />
+        {phase === "menstrual" ? <path d="M50 12 C39 27 30 33 30 46 A20 20 0 0 0 70 46 C70 33 61 27 50 12Z" fill="#d94370" />
+        : phase === "luteal" ? <path d="M58 13 A26 26 0 1 0 76 48 A24 24 0 0 1 58 13Z" fill="#9979bf" />
+        : phase === "ovulation_estimate" ? <g fill="#e7aa44">{Array.from({length: 8}, (_, i) => <ellipse key={i} cx="50" cy="18" rx="7" ry="12" transform={`rotate(${i * 45} 50 36)`} />)}<circle cx="50" cy="36" r="10" fill="#b56b33" /></g>
+        : phase === "follicular" ? <g fill="#ed8eab"><ellipse cx="50" cy="31" rx="12" ry="22" /><ellipse cx="36" cy="40" rx="13" ry="20" transform="rotate(-35 36 40)" /><ellipse cx="64" cy="40" rx="13" ry="20" transform="rotate(35 64 40)" /><circle cx="50" cy="47" r="8" fill="#b83b67" /></g>
+        : <g fill="#86ae8b"><ellipse cx="42" cy="34" rx="10" ry="20" transform="rotate(-35 42 34)" /><ellipse cx="60" cy="29" rx="10" ry="22" transform="rotate(35 60 29)" /></g>}
+        <circle cx="17" cy="29" r="2.5" fill="#fff" /><circle cx="83" cy="27" r="3" fill="#fff" />
+      </svg>
       <div className="min-w-0">
         <p className="text-xs font-semibold text-ink-muted">{phase === "unknown" ? "Your rhythm" : isEstimate ? "Estimated phase" : "Current phase"}</p>
         <h3 className="font-serif text-xl text-ink">{p.title}</h3>
@@ -64,7 +75,7 @@ export function PhaseArt({ phase, isEstimate }: { phase: CyclePhase; isEstimate:
 export function HydrationArt({ amount }: { amount: number | null }) {
   const visualMax = 3000;
   const valid = amount !== null && Number.isFinite(amount) && amount >= 0;
-  const fraction = valid ? Math.min(1, amount / visualMax) : 0;
+  const fraction = valid && amount !== null ? Math.min(1, amount / visualMax) : 0;
   const y = 100 - 78 * fraction;
   return (
     <div className="flex items-center gap-4 rounded-2xl bg-[#edf6ff] p-3">
@@ -78,7 +89,7 @@ export function HydrationArt({ amount }: { amount: number | null }) {
       </svg>
       <div>
         <p className="text-xs font-semibold text-[#245b83]">Water logged</p>
-        <p className="font-serif text-2xl tabular-nums text-ink">{valid ? amount.toLocaleString("en-IN") + " ml" : "Not logged"}</p>
+        <p className="font-serif text-2xl tabular-nums text-ink">{valid && amount !== null ? amount.toLocaleString("en-IN") + " ml" : "Not logged"}</p>
         <p className="text-xs text-ink-muted">Visual scale only · not a recommended daily goal.</p>
       </div>
     </div>
