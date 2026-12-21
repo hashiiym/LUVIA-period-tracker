@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { MedicalDisclaimer } from "@/components/wellness/cards";
 import { cn } from "@/lib/utils";
+import { CareArt } from "@/components/wellness/wellness-visuals";
 
 interface QuoteItem {
   id: string;
@@ -129,7 +130,7 @@ export function CareClient({
             {visibleQuotes.map((quote) => {
               const isFav = favIds.includes(quote.id);
               return (
-                <Card key={quote.id} className="space-y-2">
+                <Card key={quote.id} className="space-y-2 bg-gradient-to-br from-surface to-[#ffe6eb]">
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-ink-muted">
                       {quote.title}
@@ -202,7 +203,8 @@ export function CareClient({
               return (
                 <Card key={article.id} className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
+                    <CareArt category={article.category} />
+                    <div className="min-w-0 flex-1 basis-36">
                       <Badge variant="outline" className="mb-2">
                         {article.category}
                       </Badge>

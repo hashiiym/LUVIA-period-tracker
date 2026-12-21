@@ -24,6 +24,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { MedicalDisclaimer, QuoteCard } from "@/components/wellness/cards";
 import { SYNTHETIC_QUOTES } from "@/lib/fixtures/synthetic-preview";
+import { MoodArt, PhaseArt } from "@/components/wellness/wellness-visuals";
 
 interface PeriodRow {
   id: string;
@@ -374,9 +375,14 @@ export function TodayDashboardClient({
         </Card>
       ) : null}
 
+      <PhaseArt phase={prediction.estimatedPhase} isEstimate={prediction.phaseIsEstimate} />
+
       {/* Shortcuts */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card>
+          <div aria-hidden="true" className="mb-3 flex flex-wrap gap-1.5">
+            {(["happy", "calm", "anxious", "sad"] as const).map((m) => <MoodArt key={m} mood={m} />)}
+          </div>
           <CardTitle className="mb-1">Daily check-in</CardTitle>
           <CardDescription className="mb-3">
             Record today&apos;s mood, symptoms, flow, sleep, hydration, and private notes. Nothing
@@ -388,6 +394,7 @@ export function TodayDashboardClient({
         </Card>
 
         <Card>
+          <span aria-hidden="true" className="luvia-art-disc mb-3 text-3xl">💌</span>
           <CardTitle className="mb-1">Optional Luvia Together</CardTitle>
           <CardDescription className="mb-3">
             Solo tracking works completely on its own. Share only if and when you choose.

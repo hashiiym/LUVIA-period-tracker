@@ -118,3 +118,24 @@
 .skip-link:focus {
   left: 0.5rem;
 }
+
+/* Original, lightweight wellness artwork and touch-friendly selections. */
+.luvia-art-disc {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 3rem; height: 3rem; flex-shrink: 0; border-radius: 9999px;
+  background: radial-gradient(circle at 30% 20%, #fff 0%, #ffe0e8 70%, #ffd3de 100%);
+  line-height: 1;
+}
+.luvia-choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .375rem; min-width: 0; min-height: 5.5rem; padding: .625rem .25rem;
+  border: 1px solid #eedfe3; border-radius: 1rem; background: #fffcfa;
+  color: #301c25; font-size: .75rem; font-weight: 600; text-align: center;
+  overflow-wrap: anywhere; cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.luvia-choice-active { border-color: #850e35; background: #ffe2e9; box-shadow: inset 0 0 0 1px #850e35; color: #850e35; }
+.luvia-choice:active { transform: scale(.97); }
+.luvia-choice:disabled { cursor: default; opacity: .65; }
+.luvia-water-fill { transition: d 220ms ease; }
+@media (hover: hover) { .luvia-choice:hover:not(:disabled) { border-color: #ee6983; } }

@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { MoodArt, SymptomArt, FlowArt, HydrationArt } from "@/components/wellness/wellness-visuals";
 import type { FlowIntensity, MoodOption, SymptomStatus } from "@/types/domain";
 import { formatDisplayDate } from "@/lib/cycle-engine/local-date";
 
@@ -80,11 +81,14 @@ export function DailyLogClient({
   const [pain, setPain] = useState(initialLog?.pain === null || initialLog?.pain === undefined ? "" : String(initialLog.pain));
   const [energy, setEnergy] = useState(initialLog?.energy === null || initialLog?.energy === undefined ? "" : String(initialLog.energy));
   const [sleepHours, setSleepHours] = useState(
-    initialLog?.sleep_minutes ? String(Math.round((initialLog.sleep_minutes / 60) * 10) / 10) : "",
+    initialLog?.sleep_minutes == null ? "" : String(initialLog.sleep_minutes / 60),
   );
-  const [waterMl, setWaterMl] = useState(initialLog?.water_ml ? String(initialLog.water_ml) : "");
+  const [waterMl, setWaterMl] = useState(initialLog?.water_ml == null ? "" : String(initialLog.water_ml));
+  const [sleepQuality, setSleepQuality] = useState(initialLog?.sleep_quality == null ? "" : String(initialLog.sleep_quality));
+  const [loadingDate, setLoadingDate] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [activityMin, setActivityMin] = useState(
-    initialLog?.activity_minutes ? String(initialLog.activity_minutes) : "",
+    initialLog?.activity_minutes == null ? "" : String(initialLog.activity_minutes),
   );
   const [notes, setNotes] = useState(initialLog?.notes ?? "");
   const [symptomStatus, setSymptomStatus] = useState<SymptomStatus>(
@@ -107,6 +111,37 @@ export function DailyLogClient({
         .filter((n): n is string => Boolean(n)),
     [selectedSymptoms, symptoms],
   );
+
+  async function selectLogDate(date: string) {
+    if (!date || date > today || date === logDate || loadingDate || saving || sharing) return;
+    if (dirty && !window.confirm("Switch dates and discard unsaved changes?")) return;
+    if (!authenticated) { setLogDate(date); setDirty(false); return; }
+    setLoadingDate(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/logs?date=${encodeURIComponent(date)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("load failed");
+      const json = await response.json() as { logs: InitialLog[] };
+      const entry = json.logs[0];
+      setLogDate(date);
+      setMood(entry?.mood ?? null);
+      setMoodCustom(entry?.mood_custom ?? "");
+      setFlow(entry?.flow ?? null);
+      setSpotting(entry?.spotting ?? false);
+      setPain(entry?.pain == null ? "" : String(entry.pain));
+      setEnergy(entry?.energy == null ? "" : String(entry.energy));
+      setSleepHours(entry?.sleep_minutes == null ? "" : String(entry.sleep_minutes / 60));
+      setSleepQuality(entry?.sleep_quality == null ? "" : String(entry.sleep_quality));
+      setWaterMl(entry?.water_ml == null ? "" : String(entry.water_ml));
+      setActivityMin(entry?.activity_minutes == null ? "" : String(entry.activity_minutes));
+      setNotes(entry?.notes ?? "");
+      setSelectedSymptoms(entry?.symptom_ids ?? []);
+      setSymptomStatus(entry?.symptom_status ?? "not_logged");
+      setDirty(false);
+    } catch {
+      setFeedback({ tone: "warning", text: "Could not load that date. Your current entry is unchanged." });
+    } finally { setLoadingDate(false); }
+  }
 
   function toggleSymptom(id: string) {
     setSelectedSymptoms((prev) => {
@@ -134,6 +169,7 @@ export function DailyLogClient({
           pain: pain === "" ? null : Number(pain),
           energy: energy === "" ? null : Number(energy),
           sleepMinutes: sleepHours === "" ? null : Math.round(Number(sleepHours) * 60),
+          sleepQuality: sleepQuality === "" ? null : Number(sleepQuality),
           waterMl: waterMl === "" ? null : Number(waterMl),
           activityMinutes: activityMin === "" ? null : Number(activityMin),
           notes: notes.trim() || null,
@@ -150,6 +186,7 @@ export function DailyLogClient({
         tone: "success",
         text: "Saved privately. Any earlier shared daily snapshot for this date was withdrawn until you explicitly re-share.",
       });
+      setDirty(false);
       router.refresh();
     } catch {
       setFeedback({ tone: "warning", text: "Network error saving log." });
@@ -219,11 +256,13 @@ export function DailyLogClient({
       setPain("");
       setEnergy("");
       setSleepHours("");
+      setSleepQuality("");
       setWaterMl("");
       setActivityMin("");
       setNotes("");
       setSelectedSymptoms([]);
       setSymptomStatus("not_logged");
+      setDirty(false);
       setFeedback({ tone: "info", text: "Daily log deleted and any shared snapshot withdrawn." });
       router.refresh();
     } finally {
@@ -261,7 +300,10 @@ export function DailyLogClient({
 
       {feedback ? <Alert tone={feedback.tone}>{feedback.text}</Alert> : null}
 
-      <form onSubmit={handleSave} className="space-y-4">
+      <form onSubmit={handleSave}
+        onChangeCapture={(event) => { if ((event.target as HTMLElement).id !== "log-date") setDirty(true); }}
+        onClickCapture={(event) => { if ((event.target as HTMLElement).closest("button[aria-pressed], button[data-draft-change]")) setDirty(true); }}>
+        <fieldset disabled={loadingDate || saving || sharing} className="min-w-0 space-y-4">
         <Card className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-1.5 flex-1">
@@ -271,11 +313,11 @@ export function DailyLogClient({
                 type="date"
                 max={today}
                 value={logDate}
-                onChange={(e) => setLogDate(e.target.value)}
+                onChange={(e) => void selectLogDate(e.target.value)}
                 required
               />
             </div>
-            <p className="text-xs text-ink-muted">{formatDisplayDate(logDate)}</p>
+            <p className="text-xs text-ink-muted" role="status">{loadingDate ? "Loading selected date…" : formatDisplayDate(logDate)}</p>
           </div>
         </Card>
 
@@ -286,7 +328,7 @@ export function DailyLogClient({
               <CardTitle>Mood (optional)</CardTitle>
               <CardDescription>Nothing is shared unless you explicitly tap Share.</CardDescription>
             </div>
-            {authenticated && canShareMood && mood ? (
+            {authenticated && logDate === today && canShareMood && mood ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -298,7 +340,7 @@ export function DailyLogClient({
               </Button>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
             {MOOD_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
@@ -306,13 +348,12 @@ export function DailyLogClient({
                 onClick={() => setMood(mood === opt.value ? null : opt.value)}
                 aria-pressed={mood === opt.value}
                 className={cn(
-                  "rounded-full border px-3.5 py-2 text-xs font-semibold min-h-10 transition-colors cursor-pointer",
-                  mood === opt.value
-                    ? "bg-deep-love text-surface border-deep-love"
-                    : "bg-warm-care/70 text-ink border-border hover:bg-soft-embrace/35",
+                  "luvia-choice",
+                  mood === opt.value ? "luvia-choice-active" : "",
                 )}
               >
-                {opt.label}
+                <MoodArt mood={opt.value} />
+                <span>{opt.label}</span>
               </button>
             ))}
           </div>
@@ -333,7 +374,7 @@ export function DailyLogClient({
               <CardTitle>Symptoms (optional)</CardTitle>
               <CardDescription>Distinguishes &ldquo;none&rdquo; from not logged.</CardDescription>
             </div>
-            {authenticated && canShareSymptoms && selectedSymptoms.length > 0 ? (
+            {authenticated && logDate === today && canShareSymptoms && selectedSymptoms.length > 0 ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -346,7 +387,7 @@ export function DailyLogClient({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             <button
               type="button"
               onClick={() => {
@@ -355,7 +396,7 @@ export function DailyLogClient({
               }}
               aria-pressed={symptomStatus === "none"}
               className={cn(
-                "rounded-full border px-3.5 py-2 text-xs font-semibold min-h-10 cursor-pointer",
+                "col-span-full rounded-xl border px-3.5 py-2 text-sm font-semibold min-h-11 cursor-pointer",
                 symptomStatus === "none"
                   ? "bg-wellness/60 text-ink border-wellness"
                   : "bg-surface text-ink-muted border-dashed border-border",
@@ -372,14 +413,13 @@ export function DailyLogClient({
                   onClick={() => toggleSymptom(sym.id)}
                   aria-pressed={active}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-3.5 py-2 text-xs font-semibold min-h-10 cursor-pointer",
-                    active
-                      ? "bg-deep-love text-surface border-deep-love"
-                      : "bg-warm-care/60 text-ink border-border hover:bg-soft-embrace/30",
+                    "luvia-choice relative",
+                    active ? "luvia-choice-active" : "",
                   )}
                 >
-                  {active ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                  {sym.name}
+                  {active ? <Check className="absolute right-2 top-2 h-4 w-4 text-deep-love" aria-hidden="true" /> : null}
+                  <SymptomArt code={sym.code} category={sym.category} />
+                  <span>{sym.name}</span>
                 </button>
               );
             })}
@@ -392,7 +432,7 @@ export function DailyLogClient({
           <CardDescription>
             Spotting is stored separately and does not automatically start a new cycle.
           </CardDescription>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
             {FLOW_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
@@ -400,13 +440,12 @@ export function DailyLogClient({
                 onClick={() => setFlow(flow === opt.value ? null : opt.value)}
                 aria-pressed={flow === opt.value}
                 className={cn(
-                  "rounded-full border px-3.5 py-2 text-xs font-semibold min-h-10 cursor-pointer",
-                  flow === opt.value
-                    ? "bg-deep-love text-surface border-deep-love"
-                    : "bg-surface text-ink border-border hover:bg-soft-embrace/25",
+                  "luvia-choice",
+                  flow === opt.value ? "luvia-choice-active" : "",
                 )}
               >
-                {opt.label}
+                <FlowArt flow={opt.value} />
+                <span>{opt.label}</span>
               </button>
             ))}
           </div>
@@ -424,6 +463,13 @@ export function DailyLogClient({
         {/* Optional wellness metrics */}
         <Card className="space-y-3">
           <CardTitle>Wellness metrics (optional &amp; private)</CardTitle>
+          <HydrationArt amount={waterMl === "" ? null : Number(waterMl)} />
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick add water to daily log">
+            {[150, 250, 500].map((ml) => (
+              <Button key={ml} data-draft-change type="button" variant="secondary" size="sm" onClick={() => setWaterMl((v) => String(Math.min(10000, Math.max(0, Number(v) || 0) + ml)))}>+ {ml} ml</Button>
+            ))}
+          </div>
+          <p className="text-xs text-ink-muted">Water changes are saved with your daily log.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="log-pain">Pain (0–10)</Label>
@@ -456,11 +502,15 @@ export function DailyLogClient({
                 type="number"
                 min={0}
                 max={24}
-                step="0.5"
+                step="any"
                 value={sleepHours}
                 onChange={(e) => setSleepHours(e.target.value)}
                 placeholder="e.g. 7.5"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="log-sleep-quality">Sleep quality (1–5)</Label>
+              <Input id="log-sleep-quality" type="number" min={1} max={5} value={sleepQuality} onChange={(e) => setSleepQuality(e.target.value)} placeholder="Not logged" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="log-water">Water (ml)</Label>
@@ -528,6 +578,7 @@ export function DailyLogClient({
             </Link>
           )}
         </div>
+        </fieldset>
       </form>
     </div>
   );
