@@ -42,6 +42,11 @@ export function SettingsClient({
   );
   const [clearConfirm, setClearConfirm] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [periodReminder, setPeriodReminder] = useState(false);
+  const [checkinReminder, setCheckinReminder] = useState(false);
+  const [partnerReminder, setPartnerReminder] = useState(false);
+  const [quietStart, setQuietStart] = useState("22:00");
+  const [quietEnd, setQuietEnd] = useState("08:00");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: "info" | "success" | "warning";
@@ -73,6 +78,35 @@ export function SettingsClient({
       }
       setFeedback({ tone: "success", text: "Preferences saved and forecasts updated." });
       router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveReminder(
+    type: "period_estimate" | "daily_checkin" | "partner_checkin",
+    enabled: boolean,
+  ) {
+    if (!authenticated) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/reminders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          enabled,
+          quietStart: quietStart || null,
+          quietEnd: quietEnd || null,
+          discreetMode: true,
+        }),
+      });
+      if (res.ok) {
+        if (type === "period_estimate") setPeriodReminder(enabled);
+        if (type === "daily_checkin") setCheckinReminder(enabled);
+        if (type === "partner_checkin") setPartnerReminder(enabled);
+        setFeedback({ tone: "success", text: "Discreet reminder preference saved." });
+      }
     } finally {
       setBusy(false);
     }
@@ -330,17 +364,76 @@ export function SettingsClient({
         </Alert>
       )}
 
-      <Card className="flex items-start gap-3">
-        <Shield className="h-5 w-5 text-deep-love shrink-0 mt-0.5" aria-hidden="true" />
-        <div>
-          <CardTitle>Discreet privacy &amp; PWA caching</CardTitle>
-          <CardDescription>
-            Luvia&apos;s service worker caches only public static assets (manifest &amp; icon).
-            Authenticated responses and partner summaries use <code>no-store</code> and are never
-            stored offline. Default reminder copy stays generic: &ldquo;You have a Luvia
-            update.&rdquo;
-          </CardDescription>
+      <Card className="space-y-3">
+        <div className="flex items-start gap-3">
+          <Shield className="h-5 w-5 text-deep-love shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-1">
+            <CardTitle>Discreet reminders &amp; privacy</CardTitle>
+            <CardDescription>
+              Luvia&apos;s service worker caches only public static assets (manifest &amp; icon).
+              Authenticated responses and partner summaries use <code>no-store</code> and are never
+              stored offline. Default reminder copy stays generic: &ldquo;You have a Luvia
+              update.&rdquo;
+            </CardDescription>
+            <Link
+              href="/privacy"
+              className="inline-block pt-1 text-xs font-semibold text-deep-love hover:underline"
+            >
+              Read Privacy &amp; Safety Notice →
+            </Link>
+          </div>
         </div>
+        {authenticated ? (
+          <div className="space-y-2.5 border-t border-border pt-3 text-sm">
+            <label className="flex items-center justify-between gap-2 min-h-9 cursor-pointer">
+              <span>Period estimate reminder (in-app)</span>
+              <input
+                type="checkbox"
+                checked={periodReminder}
+                onChange={(e) => void handleSaveReminder("period_estimate", e.target.checked)}
+                className="h-4 w-4 accent-[#850E35]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 min-h-9 cursor-pointer">
+              <span>Daily check-in reminder (in-app)</span>
+              <input
+                type="checkbox"
+                checked={checkinReminder}
+                onChange={(e) => void handleSaveReminder("daily_checkin", e.target.checked)}
+                className="h-4 w-4 accent-[#850E35]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 min-h-9 cursor-pointer">
+              <span>Partner check-in reminder (discreet)</span>
+              <input
+                type="checkbox"
+                checked={partnerReminder}
+                onChange={(e) => void handleSaveReminder("partner_checkin", e.target.checked)}
+                className="h-4 w-4 accent-[#850E35]"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1">
+                <Label htmlFor="quiet-start">Quiet hours start</Label>
+                <Input
+                  id="quiet-start"
+                  type="time"
+                  value={quietStart}
+                  onChange={(e) => setQuietStart(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="quiet-end">Quiet hours end</Label>
+                <Input
+                  id="quiet-end"
+                  type="time"
+                  value={quietEnd}
+                  onChange={(e) => setQuietEnd(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
       </Card>
 
       <MedicalDisclaimer />

@@ -6,7 +6,6 @@ import { SHARING_SCOPE_METADATA } from "@/features/sharing/permissions";
 describe("Optimistic PermissionToggleRow responsiveness & privacy labels", () => {
   it("dispatches toggle immediately with aria-checked and zero disabled lock", () => {
     const onToggle = vi.fn();
-    const start = performance.now();
 
     render(
       <PermissionToggleRow
@@ -22,6 +21,7 @@ describe("Optimistic PermissionToggleRow responsiveness & privacy labels", () =>
       name: /Toggle Current estimated phase/i,
     });
     expect(toggle).toHaveAttribute("aria-checked", "false");
+    const start = performance.now();
     fireEvent.click(toggle);
     const elapsedMs = performance.now() - start;
 

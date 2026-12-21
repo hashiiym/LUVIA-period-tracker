@@ -196,7 +196,12 @@ export default function LandingPage() {
             <span className="font-serif text-lg text-deep-love leading-none">luvia.</span>
             <span>{BRAND.tagline}</span>
           </div>
-          <p>Adults 18+ prototype · Zero-cost development baseline · Synthetic data only</p>
+          <div className="flex items-center gap-4">
+            <Link href="/privacy" className="font-semibold text-deep-love hover:underline">
+              Privacy &amp; Safety
+            </Link>
+            <p>Adults 18+ prototype · Synthetic data only</p>
+          </div>
         </div>
       </footer>
     </div>

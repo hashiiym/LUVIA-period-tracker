@@ -75,6 +75,7 @@ test("unauthenticated private, together, and messaging endpoints fail closed wit
     "/api/logs",
     "/api/symptoms",
     "/api/insights",
+    "/api/reminders",
     "/api/privacy/export",
     "/api/together/state",
     "/api/together/summary",
@@ -86,6 +87,14 @@ test("unauthenticated private, together, and messaging endpoints fail closed wit
     expect(response.status(), `${endpoint} should require auth`).toBe(401);
     expect(response.headers()["cache-control"]).toContain("no-store");
   }
+});
+
+test("privacy and safety notice renders cleanly with medical disclaimer", async ({
+  page,
+}) => {
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: /How Luvia protects your privacy/i })).toBeVisible();
+  await expect(page.getByText(/not intended for diagnosis/i)).toBeVisible();
 });
 
 test("service worker serves public-only manifest rules", async ({ request }) => {

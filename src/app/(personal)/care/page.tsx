@@ -1,13 +1,15 @@
 import { isSupabaseConfigured } from "@/config/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { QuoteCard, MedicalDisclaimer } from "@/components/wellness/cards";
 import { SYNTHETIC_QUOTES } from "@/lib/fixtures/synthetic-preview";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { CareClient, type CareArticleItem } from "@/components/wellness/care-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function PersonalCarePage() {
+  let authenticated = false;
   let quotes: Array<{ id: string; title: string; body: string }> = [...SYNTHETIC_QUOTES];
+  let favIds: string[] = [];
+  let articles: CareArticleItem[] = [];
 
   if (isSupabaseConfigured()) {
     try {
@@ -15,15 +17,42 @@ export default async function PersonalCarePage() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
+
       if (user) {
-        const { data: rows } = await supabase
-          .from("wellness_messages")
-          .select("id, title, body")
-          .eq("active", true)
-          .limit(10);
-        if (rows && rows.length > 0) {
-          quotes = rows;
-        }
+        authenticated = true;
+        const [{ data: msgRows }, { data: favRows }, { data: articleRows }] =
+          await Promise.all([
+            supabase
+              .from("wellness_messages")
+              .select("id, title, body")
+              .eq("active", true)
+              .limit(20),
+            supabase
+              .from("favourite_messages")
+              .select("message_id")
+              .eq("user_id", user.id),
+            supabase
+              .from("wellness_articles")
+              .select("id, slug, title, summary, content, category, sources, reviewer, reviewed_at")
+              .eq("status", "published")
+              .order("category", { ascending: true }),
+          ]);
+
+        if (msgRows && msgRows.length > 0) quotes = msgRows;
+        favIds = (favRows ?? []).map((f) => f.message_id);
+        articles = (articleRows ?? []).map((a) => ({
+          id: a.id,
+          slug: a.slug,
+          title: a.title,
+          summary: a.summary,
+          content: a.content,
+          category: a.category,
+          sources: Array.isArray(a.sources)
+            ? (a.sources as Array<{ name: string; url: string }>)
+            : [],
+          reviewer: a.reviewer,
+          reviewed_at: a.reviewed_at,
+        }));
       }
     } catch {
       quotes = [...SYNTHETIC_QUOTES];
@@ -31,29 +60,11 @@ export default async function PersonalCarePage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
-          Care &amp; daily quotes
-        </p>
-        <h1 className="font-serif text-3xl text-ink mt-1">Messages &amp; care</h1>
-      </div>
-
-      <div className="space-y-4">
-        {quotes.map((quote) => (
-          <QuoteCard key={quote.id} title={quote.title} body={quote.body} />
-        ))}
-      </div>
-
-      <Card>
-        <CardTitle className="mb-1">Reviewed education library (P1)</CardTitle>
-        <CardDescription>
-          Upcoming reviewed articles will include reputable sources, reviewer attribution, review
-          date, and clear educational disclaimers—no unverified treatments.
-        </CardDescription>
-      </Card>
-
-      <MedicalDisclaimer />
-    </div>
+    <CareClient
+      authenticated={authenticated}
+      quotes={quotes}
+      initialFavouriteIds={favIds}
+      articles={articles}
+    />
   );
 }
