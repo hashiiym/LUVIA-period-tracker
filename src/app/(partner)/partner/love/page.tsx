@@ -4,7 +4,15 @@ import { LoveNotesClient } from "@/components/together/love-notes-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function PartnerLovePage() {
+export default async function PartnerLovePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ draft?: string }>;
+}) {
+  const params = await searchParams;
+  const safeDraft =
+    typeof params.draft === "string" ? params.draft.trim().slice(0, 500) : "";
+
   let authenticated = false;
   if (isSupabaseConfigured()) {
     try {
@@ -18,5 +26,5 @@ export default async function PartnerLovePage() {
     }
   }
 
-  return <LoveNotesClient authenticated={authenticated} />;
+  return <LoveNotesClient authenticated={authenticated} initialDraft={safeDraft} />;
 }

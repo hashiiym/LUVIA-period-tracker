@@ -2,7 +2,7 @@
 
 A privacy-first menstrual health and wellness PWA with an optional **Luvia Together** partner experience.
 
-> **Current Stage:** Phase 0 — Foundation (complete scaffold, synthetic previews only). Do **not** enter real health data or deploy publicly until all P0 phases and security/clinical/legal reviews pass.
+> **Current Stage:** V1.1 P0 & P1 Prototype Complete (Phases 0–7 implemented). Use synthetic test data and complete live A/B/C RLS, clinical, and legal reviews before any public launch.
 
 ## Medical Disclaimer
 
@@ -35,18 +35,22 @@ npm run build           # production build
 npm run test:e2e        # Playwright smoke tests (320px mobile + desktop)
 ```
 
-## Manual Supabase Dev Setup (Before Phase 1)
+## Manual Supabase Dev Setup
 
 1. Create a **separate free development project** on Supabase (synthetic data only).
-2. In the SQL Editor (or via Supabase CLI), run migrations in order:
+2. In the SQL Editor (or via Supabase CLI), run migrations `0001` through `0009` in order:
    - `supabase/migrations/0001_extensions_and_enums.sql`
    - `supabase/migrations/0002_personal_and_platform_tables.sql`
    - `supabase/migrations/0003_together_tables.sql`
    - `supabase/migrations/0004_rls_and_policies.sql`
    - `supabase/migrations/0005_protected_rpcs.sql`
-3. Optionally load `supabase/seed.sql` (curated symptoms & wellness messages; zero real users).
-4. Run `tests/security/rls_verification.sql` to verify RLS is enabled on all 22 tables and `SECURITY DEFINER` RPCs have fixed `search_path`.
-5. Copy your project URL and **anon key** into `.env.local`. Never place `SUPABASE_SERVICE_ROLE_KEY` in client code or any `NEXT_PUBLIC_*` variable.
+   - `supabase/migrations/0006_authenticated_grants.sql`
+   - `supabase/migrations/0007_couple_connect_and_messaging.sql`
+   - `supabase/migrations/0008_service_role_grants.sql`
+   - `supabase/migrations/0009_performance_indexes.sql`
+3. Load `supabase/seed.sql` (curated symptoms, wellness messages, and educational Care articles; zero real users).
+4. Run `tests/security/rls_verification.sql` to verify RLS is enabled on all tables and `SECURITY DEFINER` RPCs have fixed `search_path`.
+5. Copy your project URL and **anon key** into `.env.local` (plus `SUPABASE_SERVICE_ROLE_KEY` and `INVITE_TOKEN_PEPPER` strictly server-side). Never place privileged keys in client code or any `NEXT_PUBLIC_*` variable.
 
 ## Documentation
 

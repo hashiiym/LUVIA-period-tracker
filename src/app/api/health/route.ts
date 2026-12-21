@@ -10,7 +10,7 @@ export async function GET() {
     {
       status: "ok",
       service: "luvia-pwa",
-      phase: "0-foundation",
+      version: "1.1.0",
     },
     {
       status: 200,

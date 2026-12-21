@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/config/env";
+import { syncDueInAppRemindersForUser } from "@/lib/reminders/sync";
 import { NO_STORE_HEADERS } from "@/lib/security/headers";
 import { createSafeApiError } from "@/lib/validation/schemas";
 
@@ -11,6 +12,8 @@ const NOTIFICATION_LABELS: Record<string, string> = {
   love_note_received: "You have a new Love Note.",
   care_request_shared: "You have a Luvia update.",
   period_reminder: "You have a Luvia update.",
+  daily_checkin_reminder: "Take a quiet moment for your daily check-in.",
+  partner_checkin_reminder: "You have a Luvia update.",
 };
 
 function jsonNoStore(body: unknown, status = 200) {
@@ -27,6 +30,13 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) {
     return jsonNoStore(createSafeApiError("UNAUTHORIZED", "Authentication required."), 401);
+  }
+
+  // Evaluate & deduplicate due in-app reminders idempotently without failing the fetch.
+  try {
+    await syncDueInAppRemindersForUser(supabase, user.id);
+  } catch {
+    // Non-fatal: still return existing notifications cleanly.
   }
 
   const { data: rows } = await supabase

@@ -143,7 +143,13 @@ const LoveNoteBubble = React.memo(function LoveNoteBubble({
   );
 });
 
-export function LoveNotesClient({ authenticated }: { authenticated: boolean }) {
+export function LoveNotesClient({
+  authenticated,
+  initialDraft = "",
+}: {
+  authenticated: boolean;
+  initialDraft?: string;
+}) {
   const [notes, setNotes] = useState<LocalLoveNote[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -153,8 +159,10 @@ export function LoveNotesClient({ authenticated }: { authenticated: boolean }) {
     isOwner: boolean;
   } | null>(null);
   const [counterpart, setCounterpart] = useState<string>("Partner");
-  const [draft, setDraft] = useState("");
-  const [messageType, setMessageType] = useState<LoveNoteType>("text");
+  const [draft, setDraft] = useState(initialDraft);
+  const [messageType, setMessageType] = useState<LoveNoteType>(
+    initialDraft ? "suggestion" : "text",
+  );
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(authenticated);
   const [error, setError] = useState<string | null>(null);

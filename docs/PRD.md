@@ -26,11 +26,11 @@
 - Icons: Lucide outline. Touch targets ≥ `44 × 44 px`. Width `320px+` without horizontal overflow.
 
 ## Phase Roadmap
-- **0 — Foundation** *(current)*
-- 1 — Core tracking
-- 2 — Wellness
-- 3 — Insights
-- 4 — Together
-- 5 — Care connection
-- 6 — PWA & privacy
-- 7 — QA & beta
+- **0 — Foundation** *(done)*
+- **1 — Core tracking** *(done)*
+- **2 — Wellness** *(done)*
+- **3 — Insights** *(done)*
+- **4 — Together** *(done)*
+- **5 — Care connection** *(done)*
+- **6 — PWA & privacy** *(done)*
+- **7 — QA & prototype release baseline** *(done; clinical/legal/live A/B/C reviews required before public launch)*
