@@ -1,72 +1,53 @@
-import Link from "next/link";
-import { Download, Shield, Trash2, Users } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { MedicalDisclaimer } from "@/components/wellness/cards";
+import { isSupabaseConfigured } from "@/config/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SettingsClient } from "@/components/settings/settings-client";
 
-export default function PersonalSettingsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function PersonalSettingsPage() {
+  let initial: {
+    nickname: string;
+    predictionMode: "active" | "paused";
+    showFertility: boolean;
+    weekStart: 0 | 1;
+    usualCycleLength: number | null;
+    usualPeriodDuration: number | null;
+  } | null = null;
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const [{ data: profile }, { data: prefs }] = await Promise.all([
+          supabase.from("profiles").select("nickname").eq("id", user.id).maybeSingle(),
+          supabase.from("cycle_preferences").select("*").eq("user_id", user.id).maybeSingle(),
+        ]);
+        initial = {
+          nickname: profile?.nickname ?? "",
+          predictionMode: prefs?.prediction_mode ?? "active",
+          showFertility: prefs?.show_fertility_estimates ?? false,
+          weekStart: prefs?.week_start ?? 1,
+          usualCycleLength: prefs?.usual_cycle_length ?? null,
+          usualPeriodDuration: prefs?.usual_period_duration ?? null,
+        };
+      }
+    } catch {
+      initial = null;
+    }
+  }
+
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
-          Settings · Scaffold
-        </p>
-        <h1 className="font-serif text-3xl text-ink mt-1">Preferences &amp; privacy</h1>
-      </div>
-
-      <div className="grid gap-4">
-        <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <Users className="h-5 w-5 text-deep-love shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <CardTitle>Luvia Together</CardTitle>
-              <CardDescription>
-                Manage optional partner sharing, consent preview, pause, and disconnect.
-              </CardDescription>
-            </div>
-          </div>
-          <Link
-            href="/together"
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-          >
-            Open
-          </Link>
-        </Card>
-
-        <Card className="flex items-start gap-3">
-          <Shield className="h-5 w-5 text-deep-love shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <CardTitle>Discreet reminders &amp; privacy</CardTitle>
-            <CardDescription>
-              Default lock-screen text stays generic: &ldquo;You have a Luvia update.&rdquo; No
-              names, moods, period dates, or phases in notification payloads (Phase 5/6).
-            </CardDescription>
-          </div>
-        </Card>
-
-        <Card className="flex items-start gap-3">
-          <Download className="h-5 w-5 text-ink-muted shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <CardTitle>Personal CSV / JSON export (Phase 6)</CardTitle>
-            <CardDescription>
-              Export only your own authorized records—never another person&apos;s private data.
-            </CardDescription>
-          </div>
-        </Card>
-
-        <Card className="flex items-start gap-3">
-          <Trash2 className="h-5 w-5 text-deep-love shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <CardTitle>Clear history &amp; account deletion (Phase 6)</CardTitle>
-            <CardDescription>
-              Destructive actions require recent reauthentication and immediately revoke active
-              connections and pending reminders.
-            </CardDescription>
-          </div>
-        </Card>
-      </div>
-
-      <MedicalDisclaimer />
-    </div>
+    <SettingsClient
+      authenticated={Boolean(initial)}
+      initialNickname={initial?.nickname ?? ""}
+      initialPredictionMode={initial?.predictionMode ?? "active"}
+      initialShowFertility={initial?.showFertility ?? false}
+      initialWeekStart={initial?.weekStart ?? 1}
+      initialUsualCycleLength={initial?.usualCycleLength ?? null}
+      initialUsualPeriodDuration={initial?.usualPeriodDuration ?? null}
+    />
   );
 }

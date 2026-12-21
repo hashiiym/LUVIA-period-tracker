@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Manrope } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/config/brand";
+import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -52,6 +53,7 @@ export default function RootLayout({
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
+        <ServiceWorkerRegistrar />
         {children}
       </body>
     </html>

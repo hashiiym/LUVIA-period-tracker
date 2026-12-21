@@ -74,6 +74,8 @@ test("unauthenticated private, together, and messaging endpoints fail closed wit
     "/api/predictions",
     "/api/logs",
     "/api/symptoms",
+    "/api/insights",
+    "/api/privacy/export",
     "/api/together/state",
     "/api/together/summary",
     "/api/together/notes",
@@ -84,4 +86,11 @@ test("unauthenticated private, together, and messaging endpoints fail closed wit
     expect(response.status(), `${endpoint} should require auth`).toBe(401);
     expect(response.headers()["cache-control"]).toContain("no-store");
   }
+});
+
+test("service worker serves public-only manifest rules", async ({ request }) => {
+  const sw = await request.get("/sw.js");
+  expect(sw.status()).toBe(200);
+  const text = await sw.text();
+  expect(text).toContain('const PUBLIC_ASSETS = ["/manifest.webmanifest", "/icons/icon.svg"]');
 });
