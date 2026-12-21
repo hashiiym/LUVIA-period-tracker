@@ -84,7 +84,18 @@ export async function POST(request: NextRequest) {
   }
 
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  const admin = createSupabaseServerAdminClient();
+  let admin: ReturnType<typeof createSupabaseServerAdminClient>;
+  try {
+    admin = createSupabaseServerAdminClient();
+  } catch {
+    return jsonNoStore(
+      createSafeApiError(
+        "INTERNAL_ERROR",
+        "Server credential (SUPABASE_SERVICE_ROLE_KEY) is missing on the server.",
+      ),
+      500,
+    );
+  }
 
   // Cancel any earlier unused invites created by this user.
   await admin
@@ -108,7 +119,16 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error || !inserted) {
-    return jsonNoStore(createSafeApiError("INTERNAL_ERROR", "Unable to create invitation."), 500);
+    // Log error code only — never tokens, codes, pepper, or user PII.
+    console.error("[invites] insert_failed", { code: error?.code ?? "UNKNOWN" });
+    const safeCode =
+      error?.code && /^(42P01|42501|42703|23503|23505|PGRST\d+)$/.test(error.code)
+        ? ` (${error.code})`
+        : "";
+    return jsonNoStore(
+      createSafeApiError("INTERNAL_ERROR", `Unable to create invitation.${safeCode}`),
+      500,
+    );
   }
 
   const env = getPublicEnv();
