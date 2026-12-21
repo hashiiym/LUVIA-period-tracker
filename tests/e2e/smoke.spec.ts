@@ -53,10 +53,20 @@ test("api health returns ok with no-store header", async ({ request }) => {
   expect(body.status).toBe("ok");
 });
 
-test("unauthenticated period and prediction endpoints fail closed with 401 no-store", async ({
+test("unauthenticated private, together, and messaging endpoints fail closed with 401 no-store", async ({
   request,
 }) => {
-  for (const endpoint of ["/api/periods", "/api/predictions"]) {
+  for (const endpoint of [
+    "/api/periods",
+    "/api/predictions",
+    "/api/logs",
+    "/api/symptoms",
+    "/api/together/state",
+    "/api/together/summary",
+    "/api/together/notes",
+    "/api/together/care-requests",
+    "/api/notifications",
+  ]) {
     const response = await request.get(endpoint);
     expect(response.status(), `${endpoint} should require auth`).toBe(401);
     expect(response.headers()["cache-control"]).toContain("no-store");

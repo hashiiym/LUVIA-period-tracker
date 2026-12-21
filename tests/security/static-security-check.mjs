@@ -32,11 +32,19 @@ function walk(dir) {
   return results;
 }
 
-// 1. Check UI / client layers for privileged credential or admin client imports
+// 1. Check UI / client layers for privileged credential or admin client imports.
+// Exclude server-only Route Handlers (`src/app/api/**`, `src/app/auth/**`).
 const uiFiles = [
   ...walk(path.join(ROOT, "src", "app")),
   ...walk(path.join(ROOT, "src", "components")),
-].filter((file) => /\.(ts|tsx|js|jsx)$/.test(file));
+].filter((file) => {
+  if (!/\.(ts|tsx|js|jsx)$/.test(file)) return false;
+  const normalized = file.replaceAll("\\", "/");
+  if (normalized.includes("/src/app/api/") || normalized.includes("/src/app/auth/")) {
+    return false;
+  }
+  return true;
+});
 
 const forbiddenUiPatterns = [
   { regex: /SUPABASE_SERVICE_ROLE_KEY/, label: "SUPABASE_SERVICE_ROLE_KEY reference in UI" },

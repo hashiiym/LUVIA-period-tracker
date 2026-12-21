@@ -1,6 +1,6 @@
 /**
  * Luvia V1.1 — Couple Connect Deny-By-Default Sharing Permissions (PRD FR-10)
- * ALL partner sharing scopes MUST default to `false`.
+ * ALL 9 partner sharing scopes MUST default to `false`.
  */
 
 import {
@@ -21,51 +21,62 @@ export interface ScopeMetadata {
 export const SHARING_SCOPE_METADATA: Record<SharingScope, ScopeMetadata> = {
   current_phase: {
     scope: "current_phase",
-    label: "Current phase",
+    label: "Current estimated phase",
     description:
-      "Generic current phase (estimated or recorded). Cycle day only if separately previewed. No exact ovulation date.",
+      "Generic current phase (estimated or recorded). Never includes exact ovulation dates.",
+    requiresPerEntryConsent: false,
+  },
+  cycle_day: {
+    scope: "cycle_day",
+    label: "Current cycle day",
+    description: "Numeric day count since the latest confirmed period start.",
     requiresPerEntryConsent: false,
   },
   upcoming_period: {
     scope: "upcoming_period",
-    label: "Upcoming period",
+    label: "Upcoming predicted period",
     description:
-      "Estimated date range and optional approximate countdown. No fertile-window data.",
+      "Estimated date range and approximate countdown. No fertile-window data.",
     requiresPerEntryConsent: false,
   },
   current_period: {
     scope: "current_period",
-    label: "Current period",
+    label: "Recorded period status",
     description: "Owner-approved ongoing-period status only. No detailed flow.",
+    requiresPerEntryConsent: false,
+  },
+  calendar_summary: {
+    scope: "calendar_summary",
+    label: "Calendar information",
+    description: "Permitted period date ranges and next estimated window only.",
+    requiresPerEntryConsent: false,
+  },
+  period_history: {
+    scope: "period_history",
+    label: "Historical cycle summaries",
+    description:
+      "Average cycle length, duration, and date-only confirmed history.",
     requiresPerEntryConsent: false,
   },
   mood_today: {
     scope: "mood_today",
-    label: "Mood today",
+    label: "Explicitly shared mood",
     description:
-      "Only the mood explicitly selected and shared for today, expiring at the end of your local day.",
+      "Only the mood explicitly selected and shared for today, expiring at end of local day.",
     requiresPerEntryConsent: true,
   },
   selected_symptoms: {
     scope: "selected_symptoms",
     label: "Selected symptoms",
     description:
-      "Only explicitly selected symptom names for today. No notes or severity by default.",
+      "Only explicitly selected symptom names for today. No notes or severity.",
     requiresPerEntryConsent: true,
   },
   care_preference: {
     scope: "care_preference",
-    label: "Care preference",
+    label: "Daily care requests",
     description: "Selected support requests and optional deliberately shared short text.",
     requiresPerEntryConsent: true,
-  },
-  period_history: {
-    scope: "period_history",
-    label: "Period history (optional)",
-    description:
-      "Date-only confirmed history, separately consented and optional. Not needed for partner support.",
-    requiresPerEntryConsent: false,
-    optionalDeferred: true,
   },
 };
 
@@ -97,8 +108,10 @@ export function projectPartnerSummary(
     generatedAt: source.generatedAt,
     sharedWithPermission: true,
     currentPhase: permissions.current_phase ? source.currentPhase : null,
+    cycleDay: permissions.cycle_day ? source.cycleDay : null,
     upcomingPeriod: permissions.upcoming_period ? source.upcomingPeriod : null,
     currentPeriod: permissions.current_period ? source.currentPeriod : null,
+    calendarSummary: permissions.calendar_summary ? source.calendarSummary : null,
     moodToday: permissions.mood_today ? source.moodToday : null,
     selectedSymptoms: permissions.selected_symptoms ? source.selectedSymptoms : null,
     careRequest: permissions.care_preference ? source.careRequest : null,

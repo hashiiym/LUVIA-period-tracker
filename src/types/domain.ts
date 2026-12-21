@@ -56,14 +56,16 @@ export type ConnectionStatus =
 
 /**
  * Independent, deny-by-default partner sharing scopes (PRD FR-10).
- * ALL scopes are disabled (false) by default.
- * Fertility/ovulation dates, pain scores, flow details, and private notes
- * are NEVER part of any sharing scope.
+ * ALL 9 scopes are disabled (false) by default.
+ * Fertility/ovulation dates, pain scores, flow details, sexual activity,
+ * pregnancy data, and private notes are NEVER part of any sharing scope.
  */
 export const SHARING_SCOPES = [
   "current_phase",
+  "cycle_day",
   "upcoming_period",
   "current_period",
+  "calendar_summary",
   "mood_today",
   "selected_symptoms",
   "care_preference",
@@ -87,6 +89,23 @@ export const CARE_REQUEST_OPTIONS = [
 
 export type CareRequestOption = (typeof CARE_REQUEST_OPTIONS)[number];
 
+export type LoveNoteType = "text" | "hug" | "heart" | "suggestion";
+export type LoveNoteReaction = "heart" | "hug" | "smile";
+
+export interface LoveNoteDTO {
+  id: string;
+  connectionId: string;
+  senderId: string;
+  recipientId: string;
+  body: string;
+  messageType: LoveNoteType;
+  sentAt: string;
+  readAt: string | null;
+  reaction: LoveNoteReaction | null;
+  reactedAt: string | null;
+  isMine: boolean;
+}
+
 /**
  * Allowlisted Partner Summary DTO (PRD FR-10 / FR-11).
  * Raw personal rows (period_records, daily_logs, notes, pain, flow,
@@ -102,20 +121,31 @@ export interface PartnerSummaryDTO {
     shared: true;
     phase: Exclude<CyclePhase, "ovulation_estimate">;
     isEstimate: boolean;
-    cycleDay?: number;
+    updatedAt: string;
+  } | null;
+  cycleDay: {
+    shared: true;
+    day: number;
     updatedAt: string;
   } | null;
   upcomingPeriod: {
     shared: true;
     earliestDate: string;
     latestDate: string;
-    approximateDaysUntil?: number;
+    expectedDate: string;
+    approximateDaysUntil: number | null;
     isEstimate: true;
     updatedAt: string;
   } | null;
   currentPeriod: {
     shared: true;
     ongoing: boolean;
+    updatedAt: string;
+  } | null;
+  calendarSummary: {
+    shared: true;
+    recentRanges: Array<{ startDate: string; endDate: string | null }>;
+    estimatedWindow: { earliestDate: string; latestDate: string } | null;
     updatedAt: string;
   } | null;
   moodToday: {
@@ -135,9 +165,13 @@ export interface PartnerSummaryDTO {
     selections: CareRequestOption[];
     sharedText?: string;
     expiresAt: string;
+    updatedAt: string;
   } | null;
   periodHistory: {
     shared: true;
+    completedCycles: number;
+    averageCycleLength: number | null;
+    averagePeriodDuration: number | null;
     dates: Array<{ startDate: string; endDate: string | null }>;
   } | null;
 }

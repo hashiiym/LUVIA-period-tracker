@@ -35,7 +35,7 @@ export default function RecoverPage() {
     try {
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       });
     } catch {
       // Intentionally suppress existence/transport details to prevent enumeration.

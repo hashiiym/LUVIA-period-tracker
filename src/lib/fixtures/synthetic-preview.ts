@@ -49,8 +49,10 @@ export const SYNTHETIC_PARTNER_PREVIEW: PartnerSummaryDTO = {
     isEstimate: true,
     updatedAt: "2026-12-21T07:00:00.000Z",
   },
+  cycleDay: null,
   upcomingPeriod: null, // Default-off illustration: shows "Not shared"
   currentPeriod: null,
+  calendarSummary: null,
   moodToday: null,
   selectedSymptoms: null,
   careRequest: {
@@ -58,6 +60,7 @@ export const SYNTHETIC_PARTNER_PREVIEW: PartnerSummaryDTO = {
     selections: ["quality_time"],
     sharedText: "Sample preview: would love a quiet walk this evening.",
     expiresAt: "2026-12-21T18:29:59.000Z",
+    updatedAt: "2026-12-21T07:00:00.000Z",
   },
   periodHistory: null,
 };

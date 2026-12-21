@@ -283,8 +283,15 @@ export interface Database {
           deduplication_key: string;
           created_at: string;
         };
-        Insert: Omit<Database["public"]["Tables"]["notifications"]["Row"], "id" | "created_at"> & {
+        Insert: {
           id?: string;
+          recipient_id: string;
+          type: string;
+          scheduled_at: string;
+          status?: "pending" | "delivered" | "cancelled" | "dismissed";
+          read_at?: string | null;
+          connection_id?: string | null;
+          deduplication_key: string;
         };
         Update: Partial<Pick<Database["public"]["Tables"]["notifications"]["Row"], "read_at" | "status">>;
         Relationships: [];
@@ -340,6 +347,8 @@ export interface Database {
           owner_id: string;
           partner_id: string;
           status: Exclude<ConnectionStatus, "pending">;
+          initiator_id: string | null;
+          initiated_by_role: "owner" | "partner";
           approved_at: string | null;
           paused_at: string | null;
           ended_at: string | null;
@@ -347,23 +356,43 @@ export interface Database {
           created_at: string;
           updated_at: string;
         };
-        Insert: never;
-        Update: never;
+        Insert: {
+          id?: string;
+          owner_id: string;
+          partner_id: string;
+          status?: Exclude<ConnectionStatus, "pending">;
+          initiator_id?: string | null;
+          initiated_by_role?: "owner" | "partner";
+          consent_revision?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["couple_connections"]["Row"]>;
         Relationships: [];
       };
       couple_invites: {
         Row: {
           id: string;
           owner_id: string;
+          initiator_role: "owner" | "partner";
           token_hash: string;
+          code_hash: string | null;
+          code_expires_at: string | null;
           expires_at: string;
           accepted_by: string | null;
           accepted_at: string | null;
           cancelled_at: string | null;
+          connection_id: string | null;
           created_at: string;
         };
-        Insert: never;
-        Update: never;
+        Insert: {
+          id?: string;
+          owner_id: string;
+          initiator_role?: "owner" | "partner";
+          token_hash: string;
+          code_hash?: string | null;
+          code_expires_at?: string | null;
+          expires_at: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["couple_invites"]["Row"]>;
         Relationships: [];
       };
       sharing_permissions: {
@@ -456,18 +485,46 @@ export interface Database {
           sender_id: string;
           recipient_id: string;
           body: string;
+          message_type: "text" | "hug" | "heart" | "suggestion";
+          reaction: "heart" | "hug" | "smile" | null;
+          reacted_at: string | null;
           sent_at: string;
           read_at: string | null;
           sender_hidden_at: string | null;
           recipient_hidden_at: string | null;
           idempotency_key: string;
         };
-        Insert: never;
+        Insert: {
+          id?: string;
+          connection_id: string;
+          sender_id: string;
+          recipient_id: string;
+          body: string;
+          message_type?: "text" | "hug" | "heart" | "suggestion";
+          idempotency_key: string;
+        };
         Update: {
           read_at?: string | null;
+          reaction?: "heart" | "hug" | "smile" | null;
+          reacted_at?: string | null;
           sender_hidden_at?: string | null;
           recipient_hidden_at?: string | null;
         };
+        Relationships: [];
+      };
+      rate_limit_events: {
+        Row: {
+          id: string;
+          user_id: string;
+          bucket: "invite_accept" | "invite_create" | "love_note";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          bucket: "invite_accept" | "invite_create" | "love_note";
+        };
+        Update: never;
         Relationships: [];
       };
       connection_audit_logs: {
@@ -479,7 +536,13 @@ export interface Database {
           scope: SharingScope | null;
           created_at: string;
         };
-        Insert: never;
+        Insert: {
+          id?: string;
+          connection_id: string;
+          actor_id: string;
+          action: string;
+          scope?: SharingScope | null;
+        };
         Update: never;
         Relationships: [];
       };
