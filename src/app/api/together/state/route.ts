@@ -30,14 +30,45 @@ export async function GET(request: NextRequest) {
     return jsonNoStore(createSafeApiError("BAD_REQUEST", "Invalid mode."), 400);
   }
 
-  // Fetch latest relevant live connection (or most recent terminal one for status display).
-  const { data: liveConns } = await supabase
-    .from("couple_connections")
-    .select("*")
-    .or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`)
-    .in("status", ["awaiting_owner_approval", "active", "paused"])
-    .order("updated_at", { ascending: false })
-    .limit(5);
+  // Fetch independent data concurrently in a single round-trip batch.
+  const [
+    { data: liveConns },
+    { data: activeInvite },
+    { count: unreadNotes },
+    { count: unreadNotifications },
+  ] = await Promise.all([
+    supabase
+      .from("couple_connections")
+      .select(
+        "id, owner_id, partner_id, status, initiated_by_role, approved_at, paused_at, consent_revision",
+      )
+      .or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`)
+      .in("status", ["awaiting_owner_approval", "active", "paused"])
+      .order("updated_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("couple_invites")
+      .select("id, initiator_role, expires_at, created_at")
+      .eq("owner_id", user.id)
+      .is("accepted_at", null)
+      .is("cancelled_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("love_notes")
+      .select("id", { count: "exact", head: true })
+      .eq("recipient_id", user.id)
+      .is("read_at", null)
+      .is("recipient_hidden_at", null),
+    supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("recipient_id", user.id)
+      .is("read_at", null)
+      .neq("status", "cancelled"),
+  ]);
 
   const connection =
     (liveConns ?? []).find((c) =>
@@ -45,18 +76,6 @@ export async function GET(request: NextRequest) {
     ) ??
     (liveConns ?? [])[0] ??
     null;
-
-  // Fetch active unused invite created by current user (never exposes token_hash or code_hash).
-  const { data: activeInvite } = await supabase
-    .from("couple_invites")
-    .select("id, initiator_role, expires_at, created_at")
-    .eq("owner_id", user.id)
-    .is("accepted_at", null)
-    .is("cancelled_at", null)
-    .gt("expires_at", new Date().toISOString())
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
 
   let partnerNickname: string | null = null;
   const permissions: SharingPermissionMap = createDefaultSharingPermissions();
@@ -82,22 +101,6 @@ export async function GET(request: NextRequest) {
       }
     }
   }
-
-  // Unread love notes & notifications count
-  const [{ count: unreadNotes }, { count: unreadNotifications }] = await Promise.all([
-    supabase
-      .from("love_notes")
-      .select("id", { count: "exact", head: true })
-      .eq("recipient_id", user.id)
-      .is("read_at", null)
-      .is("recipient_hidden_at", null),
-    supabase
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("recipient_id", user.id)
-      .is("read_at", null)
-      .neq("status", "cancelled"),
-  ]);
 
   return jsonNoStore({
     userId: user.id,

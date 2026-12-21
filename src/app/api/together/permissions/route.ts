@@ -71,30 +71,37 @@ export async function PATCH(request: NextRequest) {
     return jsonNoStore(createSafeApiError("INTERNAL_ERROR", "Unable to update permission."), 500);
   }
 
-  // If mood/symptoms/care revoked, immediately withdraw active shared snapshots.
+  // Run side-effects (withdrawal + metadata-only audit log) concurrently.
+  const sideEffects: PromiseLike<unknown>[] = [
+    supabase.from("connection_audit_logs").insert({
+      connection_id: connectionId,
+      actor_id: user.id,
+      action: enabled ? "scope_enabled" : "scope_revoked",
+      scope,
+    }),
+  ];
+
   if (!enabled && (scope === "mood_today" || scope === "selected_symptoms")) {
-    await supabase
-      .from("shared_daily_entries")
-      .update({ withdrawn_at: now })
-      .eq("connection_id", connectionId)
-      .eq("category", scope === "mood_today" ? "mood" : "symptoms")
-      .is("withdrawn_at", null);
+    sideEffects.push(
+      supabase
+        .from("shared_daily_entries")
+        .update({ withdrawn_at: now })
+        .eq("connection_id", connectionId)
+        .eq("category", scope === "mood_today" ? "mood" : "symptoms")
+        .is("withdrawn_at", null),
+    );
   }
   if (!enabled && scope === "care_preference") {
-    await supabase
-      .from("care_requests")
-      .update({ withdrawn_at: now })
-      .eq("connection_id", connectionId)
-      .is("withdrawn_at", null);
+    sideEffects.push(
+      supabase
+        .from("care_requests")
+        .update({ withdrawn_at: now })
+        .eq("connection_id", connectionId)
+        .is("withdrawn_at", null),
+    );
   }
 
-  // Metadata-only audit log (zero health data).
-  await supabase.from("connection_audit_logs").insert({
-    connection_id: connectionId,
-    actor_id: user.id,
-    action: enabled ? "scope_enabled" : "scope_revoked",
-    scope,
-  });
+  await Promise.all(sideEffects);
 
-  return jsonNoStore({ ok: true, scope, enabled });
+  return jsonNoStore({ ok: true, scope, enabled, updatedAt: now });
 }

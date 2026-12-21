@@ -25,6 +25,16 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return response;
   }
 
+  // Skip remote auth verification when no Supabase session cookie is present
+  // (avoids ~150-400ms latency on public landing & /api/health checks).
+  // Protected API routes and pages still verify sessions independently.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
+  if (!hasAuthCookie) {
+    return response;
+  }
+
   const env = getPublicEnv();
   const supabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,

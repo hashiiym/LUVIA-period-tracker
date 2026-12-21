@@ -3,10 +3,12 @@ import { cn } from "@/lib/utils";
 
 export function Card({
   className,
+  ref,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }) {
   return (
     <div
+      ref={ref}
       className={cn(
         "rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(48,28,37,0.04)]",
         className,

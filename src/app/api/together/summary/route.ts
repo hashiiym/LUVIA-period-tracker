@@ -114,17 +114,44 @@ export async function GET() {
   let cycleSnapshot: ReturnType<typeof computePrediction> | null = null;
   let ownerPeriods: Array<{ start_date: string; end_date: string | null; updated_at: string }> = [];
 
-  if (needCycleProjection) {
-    const [{ data: prefs }, { data: periods }] = await Promise.all([
-      admin.from("cycle_preferences").select("*").eq("user_id", conn.owner_id).maybeSingle(),
-      admin
-        .from("period_records")
-        .select("start_date, end_date, updated_at")
-        .eq("user_id", conn.owner_id)
-        .order("start_date", { ascending: true }),
-    ]);
+  // Fetch all needed owner projections, daily shares, and care request in ONE parallel batch.
+  const [prefsRes, periodsRes, dailySharesRes, careRes] = await Promise.all([
+    needCycleProjection
+      ? admin
+          .from("cycle_preferences")
+          .select("usual_cycle_length, usual_period_duration, regularity, prediction_mode")
+          .eq("user_id", conn.owner_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    needCycleProjection
+      ? admin
+          .from("period_records")
+          .select("start_date, end_date, updated_at")
+          .eq("user_id", conn.owner_id)
+          .order("start_date", { ascending: true })
+      : Promise.resolve({ data: null }),
+    permissions.mood_today || permissions.selected_symptoms
+      ? admin
+          .from("shared_daily_entries")
+          .select("category, local_date, payload, expires_at")
+          .eq("connection_id", conn.id)
+          .is("withdrawn_at", null)
+          .gt("expires_at", nowIso)
+      : Promise.resolve({ data: null }),
+    permissions.care_preference
+      ? admin
+          .from("care_requests")
+          .select("selections, shared_text, expires_at, shared_at")
+          .eq("connection_id", conn.id)
+          .is("withdrawn_at", null)
+          .gt("expires_at", nowIso)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
 
-    ownerPeriods = periods ?? [];
+  if (needCycleProjection) {
+    const prefs = prefsRes.data;
+    ownerPeriods = periodsRes.data ?? [];
     cycleSnapshot = computePrediction({
       episodes: ownerPeriods.map((p, idx) => ({
         id: String(idx),
@@ -144,22 +171,8 @@ export async function GET() {
   const lastPeriodUpdate =
     ownerPeriods.at(-1)?.updated_at ?? conn.updated_at ?? nowIso;
 
-  // Fetch active unexpired daily shares & care request (enforced again by scope).
-  const [{ data: dailyShares }, { data: careRow }] = await Promise.all([
-    admin
-      .from("shared_daily_entries")
-      .select("category, local_date, payload, expires_at")
-      .eq("connection_id", conn.id)
-      .is("withdrawn_at", null)
-      .gt("expires_at", nowIso),
-    admin
-      .from("care_requests")
-      .select("selections, shared_text, expires_at, shared_at")
-      .eq("connection_id", conn.id)
-      .is("withdrawn_at", null)
-      .gt("expires_at", nowIso)
-      .maybeSingle(),
-  ]);
+  const dailyShares = dailySharesRes.data;
+  const careRow = careRes.data;
 
   const moodRow = (dailyShares ?? []).find((s) => s.category === "mood");
   const symptomRow = (dailyShares ?? []).find((s) => s.category === "symptoms");

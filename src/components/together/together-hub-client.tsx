@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -41,6 +41,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import {
+  PermissionToggleRow,
+  type PendingScopeState,
+} from "@/components/together/permission-toggle-row";
 import { cn } from "@/lib/utils";
 
 interface TogetherState {
@@ -117,6 +121,13 @@ export function TogetherHubClient({
     expires_at: string;
   } | null>(null);
   const [muted, setMuted] = useState(false);
+  const [pendingScopes, setPendingScopes] = useState<
+    Partial<Record<SharingScope, PendingScopeState>>
+  >({});
+  // Monotonic sequence counters prevent stale responses from overwriting rapid toggles.
+  const scopeSeqRef = useRef<Partial<Record<SharingScope, number>>>({});
+  const localMutationAtRef = useRef<number>(0);
+  const realtimeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadState = useCallback(async () => {
     if (!authenticated) return;
@@ -187,35 +198,60 @@ export function TogetherHubClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authenticated, inviteTokenFromUrl]);
 
-  // Supabase Realtime subscription + reliable fallback polling (20s)
+  // Filtered Supabase Realtime subscription + debounced & visibility-aware polling (30s)
+  const connId = state?.connection?.id ?? null;
   useEffect(() => {
     if (!authenticated || !isSupabaseConfigured()) return;
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`together-state-${mode}`)
+
+    const scheduleRefresh = () => {
+      // Skip self-echo triggered by our own permission PATCH within the last 2.5s.
+      if (Date.now() - localMutationAtRef.current < 2500) return;
+      if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
+      realtimeDebounceRef.current = setTimeout(() => {
+        void loadState();
+      }, 300);
+    };
+
+    let channel = supabase
+      .channel(`together-state-${mode}-${connId ?? "unlinked"}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "couple_connections" },
-        () => void loadState(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "sharing_permissions" },
-        () => void loadState(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications" },
-        () => void loadState(),
-      )
-      .subscribe();
+        scheduleRefresh,
+      );
 
-    const interval = setInterval(() => void loadState(), 20_000);
+    if (connId) {
+      channel = channel.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "sharing_permissions",
+          filter: `connection_id=eq.${connId}`,
+        },
+        scheduleRefresh,
+      );
+    }
+
+    channel.subscribe();
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadState();
+    }, 30_000);
+
     return () => {
       clearInterval(interval);
+      if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
       void supabase.removeChannel(channel);
     };
-  }, [authenticated, mode, loadState]);
+  }, [authenticated, mode, connId, loadState]);
 
   async function handleGenerateInvite() {
     setBusy(true);
@@ -316,29 +352,124 @@ export function TogetherHubClient({
     }
   }
 
-  async function handleToggleScope(scope: SharingScope, current: boolean) {
-    if (!state?.connection) return;
-    setBusy(true);
-    try {
-      const res = await fetch("/api/together/permissions", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          connectionId: state.connection.id,
-          scope,
-          enabled: !current,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setFeedback({ tone: "warning", text: json.message ?? "Could not update permission." });
-        return;
+  // Optimistic per-scope toggle: immediate visual response, ZERO full-page refresh,
+  // exactly 1 HTTP request per click, sequence-guarded against rapid consecutive toggles.
+  // Privacy invariant: disabling shows "Revoking…" and clears client caches immediately,
+  // NEVER falsely claiming access is revoked before server confirmation.
+  const handleToggleScope = useCallback(
+    async (scope: SharingScope, nextEnabled: boolean) => {
+      const connectionId = state?.connection?.id;
+      if (!connectionId) return;
+
+      const seq = (scopeSeqRef.current[scope] ?? 0) + 1;
+      scopeSeqRef.current[scope] = seq;
+      localMutationAtRef.current = Date.now();
+
+      // Capture previous confirmed value for rollback on error.
+      const previousEnabled = state?.permissions[scope] ?? false;
+
+      if (!nextEnabled) {
+        clearPrivateClientCaches();
       }
-      await loadState();
-    } finally {
-      setBusy(false);
-    }
-  }
+
+      // Immediate optimistic UI update (does NOT freeze other switches or page).
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              permissions: {
+                ...prev.permissions,
+                [scope]: nextEnabled,
+              },
+            }
+          : prev,
+      );
+      setPendingScopes((prev) => ({
+        ...prev,
+        [scope]: nextEnabled ? "enabling" : "revoking",
+      }));
+
+      try {
+        const res = await fetch("/api/together/permissions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            connectionId,
+            scope,
+            enabled: nextEnabled,
+          }),
+        });
+        const json = await res.json();
+
+        // Ignore stale response if a newer toggle for this same scope fired.
+        if (scopeSeqRef.current[scope] !== seq) return;
+
+        if (!res.ok) {
+          // Roll back strictly to last confirmed state.
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  permissions: {
+                    ...prev.permissions,
+                    [scope]: previousEnabled,
+                  },
+                }
+              : prev,
+          );
+          setFeedback({
+            tone: "warning",
+            text: json.message ?? "Could not update permission. Reverted to previous state.",
+          });
+          return;
+        }
+
+        // Reconcile directly from confirmed server response (NO full loadState refetch).
+        const confirmed = Boolean(json.enabled);
+        localMutationAtRef.current = Date.now();
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                permissions: {
+                  ...prev.permissions,
+                  [scope]: confirmed,
+                },
+              }
+            : prev,
+        );
+        if (!confirmed && scope === "care_preference") {
+          setActiveCare(null);
+        }
+      } catch {
+        if (scopeSeqRef.current[scope] !== seq) return;
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                permissions: {
+                  ...prev.permissions,
+                  [scope]: previousEnabled,
+                },
+              }
+            : prev,
+        );
+        setFeedback({
+          tone: "warning",
+          text: "Network error — change was not confirmed and has been reverted.",
+        });
+      } finally {
+        if (scopeSeqRef.current[scope] === seq) {
+          setPendingScopes((prev) => {
+            const next = { ...prev };
+            delete next[scope];
+            return next;
+          });
+        }
+      }
+    },
+    [state?.connection?.id, state?.permissions],
+  );
 
   async function handleShareCareRequest(event: React.FormEvent) {
     event.preventDefault();
@@ -787,46 +918,16 @@ export function TogetherHubClient({
                 </CardDescription>
 
                 <ul className="divide-y divide-border pt-1">
-                  {SHARING_SCOPES.map((scope) => {
-                    const meta = SHARING_SCOPE_METADATA[scope];
-                    const enabled = perms[scope];
-                    return (
-                      <li
-                        key={scope}
-                        className="flex items-center justify-between gap-3 py-3 text-sm"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-ink">
-                            {meta.label}
-                            {meta.requiresPerEntryConsent ? (
-                              <span className="ml-2 text-[0.7rem] font-medium text-ink-muted">
-                                (per-entry)
-                              </span>
-                            ) : null}
-                          </p>
-                          <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                            {meta.description}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={enabled}
-                          aria-label={`Toggle ${meta.label}`}
-                          disabled={busy}
-                          onClick={() => void handleToggleScope(scope, enabled)}
-                          className={cn(
-                            "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer min-w-12",
-                            enabled
-                              ? "bg-deep-love border-deep-love justify-end pr-0.5"
-                              : "bg-border border-border justify-start pl-0.5",
-                          )}
-                        >
-                          <span className="h-5 w-5 rounded-full bg-surface shadow-xs" />
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {SHARING_SCOPES.map((scope) => (
+                    <PermissionToggleRow
+                      key={scope}
+                      scope={scope}
+                      meta={SHARING_SCOPE_METADATA[scope]}
+                      enabled={perms[scope]}
+                      pendingState={pendingScopes[scope] ?? null}
+                      onToggle={(s, next) => void handleToggleScope(s, next)}
+                    />
+                  ))}
                 </ul>
               </Card>
 

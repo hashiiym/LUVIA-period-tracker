@@ -64,35 +64,62 @@ export function PartnerDashboardClient({ authenticated }: { authenticated: boole
     });
   }, []);
 
-  // Realtime listener triggers fresh server-authorized re-fetch on changes.
+  // Connection-scoped Realtime listener with 250ms debounce + visibility-aware fallback (30s)
+  const connId = summary?.connectionId ?? null;
   useEffect(() => {
     if (!authenticated || !isSupabaseConfigured()) return;
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel("partner-summary-sync")
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void fetchSummary(), 250);
+    };
+
+    let channel = supabase
+      .channel(`partner-summary-sync-${connId ?? "unlinked"}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "couple_connections" },
-        () => void fetchSummary(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "sharing_permissions" },
-        () => void fetchSummary(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "care_requests" },
-        () => void fetchSummary(),
-      )
-      .subscribe();
+        schedule,
+      );
 
-    const interval = setInterval(() => void fetchSummary(), 20_000);
+    if (connId && connId !== "synthetic-connection-preview") {
+      channel = channel
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "sharing_permissions",
+            filter: `connection_id=eq.${connId}`,
+          },
+          schedule,
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "care_requests",
+            filter: `connection_id=eq.${connId}`,
+          },
+          schedule,
+        );
+    }
+
+    channel.subscribe();
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchSummary();
+    }, 30_000);
+
     return () => {
       clearInterval(interval);
+      if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [authenticated, fetchSummary]);
+  }, [authenticated, connId, fetchSummary]);
 
   if (authenticated && status === "loading") {
     return (

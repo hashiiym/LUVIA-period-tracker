@@ -19,7 +19,7 @@ function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!isSupabaseConfigured()) {
     return jsonNoStore(createSafeApiError("INTERNAL_ERROR", "Supabase is not configured."), 503);
   }
@@ -30,6 +30,10 @@ export async function GET() {
   if (!user) {
     return jsonNoStore(createSafeApiError("UNAUTHORIZED", "Authentication required."), 401);
   }
+
+  const rawLimit = Number(request.nextUrl.searchParams.get("limit") ?? "50");
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(10, rawLimit)) : 50;
+  const before = request.nextUrl.searchParams.get("before");
 
   // Only active/paused connections can view ongoing conversation history.
   const { data: conn } = await supabase
@@ -42,21 +46,32 @@ export async function GET() {
     .maybeSingle();
 
   if (!conn) {
-    return jsonNoStore({ connection: null, counterpartNickname: null, notes: [] });
+    return jsonNoStore({ connection: null, counterpartNickname: null, notes: [], hasMore: false });
   }
 
   const counterpartId = conn.owner_id === user.id ? conn.partner_id : conn.owner_id;
-  const [{ data: counterpartProfile }, { data: rows }] = await Promise.all([
+  let notesQuery = supabase
+    .from("love_notes")
+    .select(
+      "id, connection_id, sender_id, recipient_id, body, message_type, sent_at, read_at, reaction, reacted_at, sender_hidden_at, recipient_hidden_at",
+    )
+    .eq("connection_id", conn.id)
+    .order("sent_at", { ascending: false })
+    .limit(limit + 1);
+
+  if (before && !Number.isNaN(Date.parse(before))) {
+    notesQuery = notesQuery.lt("sent_at", before);
+  }
+
+  const [{ data: counterpartProfile }, { data: rawRows }] = await Promise.all([
     supabase.from("profiles").select("nickname").eq("id", counterpartId).maybeSingle(),
-    supabase
-      .from("love_notes")
-      .select("*")
-      .eq("connection_id", conn.id)
-      .order("sent_at", { ascending: true })
-      .limit(200),
+    notesQuery,
   ]);
 
-  const notes: LoveNoteDTO[] = (rows ?? [])
+  const hasMore = (rawRows?.length ?? 0) > limit;
+  const rows = (rawRows ?? []).slice(0, limit).reverse();
+
+  const notes: LoveNoteDTO[] = rows
     .filter((r) =>
       r.sender_id === user.id ? !r.sender_hidden_at : !r.recipient_hidden_at,
     )
@@ -74,12 +89,12 @@ export async function GET() {
       isMine: r.sender_id === user.id,
     }));
 
-  // Mark unread incoming notes as read when conversation is fetched.
-  const unreadIds = (rows ?? [])
+  // Mark unread incoming notes as read concurrently without blocking pagination.
+  const unreadIds = rows
     .filter((r) => r.recipient_id === user.id && !r.read_at)
     .map((r) => r.id);
   if (unreadIds.length > 0) {
-    await supabase
+    void supabase
       .from("love_notes")
       .update({ read_at: new Date().toISOString() })
       .in("id", unreadIds);
@@ -89,6 +104,7 @@ export async function GET() {
     connection: { id: conn.id, status: conn.status, isOwner: conn.owner_id === user.id },
     counterpartNickname: counterpartProfile?.nickname || "Partner",
     notes,
+    hasMore,
   });
 }
 
